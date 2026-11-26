@@ -1127,21 +1127,21 @@
 }
 /* Compact multi-row selection toolbar ------------------------------------- */
 .bubble-toolbar-compact.bubble-toolbar-multiline {
-  width: 300px;
+  width: 280px;
   height: auto;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
   gap: 2px;
-  padding: 6px;
-  border-radius: 9px;
+  padding: 6px 7px 7px;
+  border-radius: 13px;
 }
 .bubble-toolbar-multiline .bubble-block-trigger {
   grid-column: 1 / -1;
   width: 100%;
-  height: 30px;
+  height: 32px;
   padding: 0 7px;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   border-bottom: 1px solid var(--border-subtle);
   border-radius: 5px 5px 0 0;
 }
@@ -1150,8 +1150,32 @@
 }
 .bubble-toolbar-multiline .bubble-button {
   width: 100%;
-  height: 29px;
+  height: 30px;
   flex: none;
+  border-radius: 6px;
+}
+.bubble-color-a {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bubble-clear-format {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+.text-color-palette {
+  left: 0;
+  flex-wrap: wrap;
+  width: 176px;
+  row-gap: 7px;
+}
+.text-color-palette .palette-label {
+  flex: 0 0 100%;
 }
 .bubble-toolbar-multiline .bubble-block-trigger .bubble-block-label {
   max-width: none;
@@ -1162,6 +1186,6 @@
 }
 @media (max-width: 720px) {
   .bubble-toolbar-compact.bubble-toolbar-multiline {
-    width: min(300px, calc(100vw - 20px));
+    width: min(280px, calc(100vw - 20px));
   }
 }

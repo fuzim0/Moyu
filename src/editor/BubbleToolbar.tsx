@@ -80,6 +80,7 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [textPaletteOpen, setTextPaletteOpen] = useState(false);
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
@@ -89,6 +90,7 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
     setPosition((current) => ({ ...current, visible: false }));
     setLinkOpen(false);
     setPaletteOpen(false);
+    setTextPaletteOpen(false);
     setTypeMenuOpen(false);
     setMoreOpen(false);
   }, [isActive]);
@@ -100,6 +102,7 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
         setPosition((current) => (current.visible ? { ...current, visible: false } : current));
         setLinkOpen(false);
         setPaletteOpen(false);
+        setTextPaletteOpen(false);
         setTypeMenuOpen(false);
         setMoreOpen(false);
         return;
@@ -168,8 +171,8 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
     setLinkValue(href);
     setLinkOpen((value) => !value);
     setPaletteOpen(false);
+    setTextPaletteOpen(false);
     setTypeMenuOpen(false);
-    setMoreOpen(false);
     setMoreOpen(false);
   };
 
@@ -213,6 +216,7 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
           event.preventDefault();
           setTypeMenuOpen((value) => !value);
           setPaletteOpen(false);
+          setTextPaletteOpen(false);
           setLinkOpen(false);
           setMoreOpen(false);
         }}
@@ -224,8 +228,19 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
         <ChevronDown size={12} className="bubble-block-arrow" />
       </button>
 
-      <span className="bubble-divider" />
-
+      <ToolButton
+        title="文字颜色"
+        active={Boolean(editor.getAttributes("textStyle").color)}
+        onRun={() => {
+          setTextPaletteOpen((value) => !value);
+          setPaletteOpen(false);
+          setLinkOpen(false);
+          setTypeMenuOpen(false);
+          setMoreOpen(false);
+        }}
+      >
+        <span className="bubble-color-a">A</span>
+      </ToolButton>
       <ToolButton title="加粗 (Ctrl+B)" active={editor.isActive("bold")} onRun={() => editor.chain().focus().toggleBold().run()}>
         <Bold size={15} />
       </ToolButton>
@@ -235,14 +250,25 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
       <ToolButton title="下划线 (Ctrl+U)" active={editor.isActive("underline")} onRun={() => editor.chain().focus().toggleUnderline().run()}>
         <UnderlineIcon size={15} />
       </ToolButton>
+      <ToolButton title="清除格式" onRun={() => editor.chain().focus().unsetAllMarks().run()}>
+        <span className="bubble-clear-format">Tx</span>
+      </ToolButton>
+
+      <ToolButton title="普通链接" active={editor.isActive("link")} onRun={openLinkEditor}>
+        <Link2 size={15} />
+      </ToolButton>
       <ToolButton title="删除线" active={editor.isActive("strike")} onRun={() => editor.chain().focus().toggleStrike().run()}>
         <Strikethrough size={15} />
+      </ToolButton>
+      <ToolButton title="行内代码" active={editor.isActive("code")} onRun={() => editor.chain().focus().toggleCode().run()}>
+        <Code size={15} />
       </ToolButton>
       <ToolButton
         title="高亮"
         active={editor.isActive("highlight")}
         onRun={() => {
           setPaletteOpen((value) => !value);
+          setTextPaletteOpen(false);
           setLinkOpen(false);
           setTypeMenuOpen(false);
           setMoreOpen(false);
@@ -250,35 +276,13 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
       >
         <Highlighter size={15} />
       </ToolButton>
-
-      <span className="bubble-divider" />
-
-      <ToolButton title="行内代码" active={editor.isActive("code")} onRun={() => editor.chain().focus().toggleCode().run()}>
-        <Code size={15} />
-      </ToolButton>
-      <ToolButton title="普通链接" active={editor.isActive("link")} onRun={openLinkEditor}>
-        <Link2 size={15} />
-      </ToolButton>
-      <ToolButton title="清除格式" onRun={() => editor.chain().focus().unsetAllMarks().run()}>
-        <RemoveFormatting size={15} />
-      </ToolButton>
-
-      <span className="bubble-divider" />
-
-      <ToolButton title="撤销 (Ctrl+Z)" onRun={() => editor.chain().focus().undo().run()}>
-        <Undo2 size={15} />
-      </ToolButton>
-      <ToolButton title="重做 (Ctrl+Shift+Z)" onRun={() => editor.chain().focus().redo().run()}>
-        <Redo2 size={15} />
-      </ToolButton>
-
-      <span className="bubble-divider" />
       <ToolButton
         title="更多格式"
         active={moreOpen}
         onRun={() => {
           setMoreOpen((value) => !value);
           setPaletteOpen(false);
+          setTextPaletteOpen(false);
           setLinkOpen(false);
           setTypeMenuOpen(false);
         }}
@@ -374,6 +378,27 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
               </button>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {textPaletteOpen ? (
+        <div className="bubble-popover text-color-palette">
+          <span className="palette-label">文字颜色</span>
+          {TEXT_COLORS.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className={`color-dot${item.color ? "" : " is-default"}`}
+              style={item.color ? { background: item.color } : undefined}
+              title={item.label}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                if (item.color) editor.chain().focus().setColor(item.color).run();
+                else editor.chain().focus().unsetColor().run();
+                setTextPaletteOpen(false);
+              }}
+            />
+          ))}
         </div>
       ) : null}
 

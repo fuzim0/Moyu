@@ -50,6 +50,8 @@ function SectionHeader({
   );
 }
 
+const HIDDEN_SEED_ROOTS = new Set(["欢迎来到墨屿", "阅读笔记", "小说创作", "任务清单", "灵感收集"]);
+
 export function Sidebar() {
   const workspace = useAppStore((state) => state.workspace);
   const pages = useAppStore((state) => state.pages);
@@ -65,11 +67,12 @@ export function Sidebar() {
 
   const sections = settings.sidebarSections ?? { favorites: true, recents: true, pages: true };
   const roots = getChildren(pages, null);
-  const favorites = pages.filter((page) => page.favorite).sort(sortPages);
+  const visibleRoots = roots.filter((page) => !HIDDEN_SEED_ROOTS.has(page.title));
+  const favorites = pages.filter((page) => page.favorite && !HIDDEN_SEED_ROOTS.has(page.title)).sort(sortPages);
   const recents = useMemo(
     () =>
       pages
-        .filter((page) => page.visitedAt > 0)
+        .filter((page) => page.visitedAt > 0 && !HIDDEN_SEED_ROOTS.has(page.title))
         .sort((a, b) => b.visitedAt - a.visitedAt)
         .slice(0, 5),
     [pages],
@@ -161,9 +164,9 @@ export function Sidebar() {
 
         <section className="sidebar-section pages-section">
           <SectionHeader
-            title="页面"
+            title="我的"
             open={sections.pages}
-            count={roots.length}
+            count={visibleRoots.length}
             onToggle={() => toggleSection("pages")}
             onAdd={createRootPage}
             addLabel="新建页面"
@@ -185,7 +188,7 @@ export function Sidebar() {
                 void movePage(draggedId, null, rootSiblings.length);
               }}
             >
-              {roots.length === 0 ? (
+              {visibleRoots.length === 0 ? (
                 <div className="sidebar-empty">
                   <p>还没有页面</p>
                   <button type="button" className="button ghost small" onClick={createRootPage}>
@@ -193,7 +196,7 @@ export function Sidebar() {
                   </button>
                 </div>
               ) : (
-                roots.map((page) => (
+                visibleRoots.map((page) => (
                   <PageRow
                     key={page.id}
                     page={page}

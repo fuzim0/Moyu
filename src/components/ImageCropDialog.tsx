@@ -65,6 +65,7 @@ export function ImageCropDialog({ open, file, title = "调整图片", onClose, o
   useEffect(() => {
     const stage = stageRef.current;
     if (!image || !stage) return;
+    stage.focus();
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
@@ -145,6 +146,25 @@ export function ImageCropDialog({ open, file, title = "调整图片", onClose, o
             }}
             onPointerUp={() => setDragging(false)}
             onPointerCancel={() => setDragging(false)}
+            tabIndex={0}
+            role="application"
+            aria-label="图片预览，可用方向键微调、鼠标滚轮缩放、拖动调整位置"
+            onKeyDown={(event) => {
+              const step = event.shiftKey ? 10 : 1;
+              if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setOffset((current) => ({ ...current, y: current.y - step }));
+              } else if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setOffset((current) => ({ ...current, y: current.y + step }));
+              } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                setOffset((current) => ({ ...current, x: current.x - step }));
+              } else if (event.key === "ArrowRight") {
+                event.preventDefault();
+                setOffset((current) => ({ ...current, x: current.x + step }));
+              }
+            }}
           >
             <canvas ref={canvasRef} width={STAGE} height={STAGE} className="image-crop-canvas" />
             <div className="image-crop-mask" />
@@ -155,7 +175,7 @@ export function ImageCropDialog({ open, file, title = "调整图片", onClose, o
               <span>缩放</span>
               <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
             </label>
-            <p className="logo-hint">拖动图片选择保留区域；鼠标滚轮或右侧滑杆都可缩放。默认完整展示，放大后可自行裁剪；保存结果写入本地数据库。</p>
+            <p className="logo-hint">拖动图片选择保留区域；鼠标滚轮或右侧滑杆缩放；方向键（小键盘也可）每次微调 1px，Shift + 方向键 10px。默认完整展示，放大后可自行裁剪；保存结果写入本地数据库。</p>
           </div>
         </div>
       ) : !error ? (

@@ -19,22 +19,30 @@ await page.waitForTimeout(500);
 
 // Navigation vs new tab semantics.
 assert.equal(await page.locator(".page-tab").count(), 1);
+assert.ok((await page.locator(".pages-section").innerText()).includes("我的"), "pages section must be named 我的");
+for (const seed of ["欢迎来到墨屿", "阅读笔记", "小说创作", "任务清单", "灵感收集"]) {
+  assert.ok(!(await page.locator(".pages-section").innerText()).includes(seed), "seed root must be absent from 我的: " + seed);
+}
 const initialTabBox = await page.locator(".page-tab").first().boundingBox();
 const initialPlusBox = await page.locator(".page-tab-new").boundingBox();
 assert.ok(initialTabBox && initialPlusBox && initialPlusBox.x >= initialTabBox.x + initialTabBox.width - 1, "new-tab + must follow the last tab");
 const firstTitle = await titleOf();
-const otherRow = page.locator(".tree-row").filter({ hasNotText: firstTitle }).first();
-const otherTitle = await otherRow.locator(".tree-title").innerText();
-await otherRow.locator(".tree-main").click();
-await page.waitForTimeout(500);
-assert.equal(await page.locator(".page-tab").count(), 1, "page tree navigation must not create a tab");
-assert.equal(await titleOf(), otherTitle);
-const thirdRow = page.locator(".tree-row").filter({ hasNotText: otherTitle }).first();
-const thirdTitle = await thirdRow.locator(".tree-title").innerText();
-await thirdRow.locator(".tree-main").click();
-await page.waitForTimeout(500);
-assert.equal(await page.locator(".page-tab").count(), 1, "page tree navigation must replace current tab");
-assert.equal(await titleOf(), thirdTitle);
+const searchOpen = async (term) => {
+  await page.keyboard.press("Control+K");
+  await page.waitForSelector(".search-dialog-input");
+  await page.locator(".search-dialog-input").fill(term);
+  await page.waitForSelector(".search-result");
+  await page.locator(".search-result").filter({ hasText: term }).first().click();
+  await page.waitForTimeout(500);
+};
+await searchOpen("阅读笔记");
+const otherTitle = await titleOf();
+assert.equal(otherTitle, "阅读笔记");
+assert.equal(await page.locator(".page-tab").count(), 1, "search navigation must not create a tab");
+await searchOpen("小说创作");
+const thirdTitle = await titleOf();
+assert.equal(thirdTitle, "小说创作");
+assert.equal(await page.locator(".page-tab").count(), 1, "search navigation must replace current tab");
 
 // Plus opens page picker and creates a tab.
 await page.locator(".page-tab-new").click();
@@ -148,6 +156,10 @@ await page.waitForTimeout(200);
 console.log("SEARCH_OK");
 
 // Page icon: emoji and local image crop.
+if (!(await page.locator(".tree-row.active").count())) {
+  await page.locator(".pages-section .section-add").click();
+  await page.waitForTimeout(600);
+}
 const activePageTitle = await titleOf();
 const heading = page.locator(".page-view:not(.is-hidden) .page-heading");
 await heading.hover();
@@ -174,6 +186,12 @@ await page.mouse.wheel(0, -240);
 await page.waitForTimeout(250);
 const zoomAfter = Number(await page.locator(".image-crop-controls input[type=range]").inputValue());
 assert.ok(zoomAfter > zoomBefore, "mouse wheel must zoom the image: " + zoomBefore + " -> " + zoomAfter);
+await page.locator(".image-crop-stage").focus();
+const beforeArrow = await page.locator(".image-crop-canvas").evaluate((canvas) => canvas.toDataURL());
+await page.keyboard.press("ArrowRight");
+await page.waitForTimeout(150);
+const afterArrow = await page.locator(".image-crop-canvas").evaluate((canvas) => canvas.toDataURL());
+assert.notEqual(afterArrow, beforeArrow, "arrow keys must nudge the image");
 await page.getByRole("button", { name: "使用这张图片" }).click();
 await page.waitForTimeout(600);
 const imageSrc = await page.locator(".page-view:not(.is-hidden) .page-icon-current img").getAttribute("src");

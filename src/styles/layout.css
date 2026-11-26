@@ -48,22 +48,25 @@
   border-bottom: none;
 }
 .app-menu-mark {
-  width: 34px;
+  width: 30px;
   height: 28px;
-  flex: 0 0 34px;
+  flex: 0 0 30px;
   align-self: center;
-  margin: 0 4px 0 8px;
-  border: none;
+  margin: 0 2px 0 6px;
+  border: 1px solid transparent;
   border-radius: 7px;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: transparent;
+  color: var(--muted);
   font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 650;
   display: grid;
   place-items: center;
 }
 .app-menu-mark:hover {
-  filter: brightness(1.06);
+  background: var(--hover);
+  color: var(--text);
+  border-color: var(--border-subtle);
 }
 .window-controls {
   display: flex;
