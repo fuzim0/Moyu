@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.build/
+.test-build/
+.npm-cache/
+.vite/
+.playwright/
+.chrome-profile/
+*.log
+backups/

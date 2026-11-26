@@ -1,0 +1,1024 @@
+.database-view {
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-elevated);
+  overflow: visible;
+  box-shadow: var(--shadow-sm);
+}
+.db-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+.view-tabs {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  padding: 2px;
+  border-radius: 7px;
+}
+.view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.view-tab:hover {
+  color: var(--text);
+}
+.view-tab.active {
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.db-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.db-search {
+  width: 190px;
+  height: 30px;
+}
+.db-search .search-input {
+  font-size: 12px;
+}
+.db-search .icon-button {
+  width: 18px;
+  height: 18px;
+}
+.control-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.db-toolbar .icon-button {
+  position: relative;
+}
+.db-toolbar .button.primary {
+  margin-left: 3px;
+}
+
+.db-surface {
+  min-height: 120px;
+}
+.db-loading {
+  padding: 22px;
+}
+.db-empty {
+  padding: 26px 20px;
+  text-align: center;
+  color: var(--faint);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.db-empty.tall {
+  min-height: 240px;
+  justify-content: center;
+}
+.db-empty p {
+  max-width: 380px;
+  line-height: 1.7;
+}
+
+/* Table ------------------------------------------------------------------- */
+.table-view {
+  display: flex;
+  flex-direction: column;
+}
+.table-scroll {
+  overflow: auto;
+  max-height: calc(100vh - 290px);
+  min-height: 160px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.db-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  min-width: 720px;
+  font-size: 13px;
+  table-layout: fixed;
+}
+.db-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border-subtle);
+  height: 36px;
+  padding: 0 4px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.db-table thead th:last-child {
+  border-right: none;
+}
+.db-table .row-gutter {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.db-table thead .row-gutter {
+  z-index: 7;
+}
+.db-table tbody td {
+  height: 40px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  vertical-align: middle;
+  background: var(--bg-elevated);
+}
+.db-table tbody td:last-child {
+  border-right: none;
+}
+.db-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface) 55%, var(--bg-elevated));
+}
+.db-table tbody tr:last-child td {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.db-table .primary-cell .cell-input {
+  font-weight: 550;
+}
+.db-table .add-field-cell {
+  background: var(--surface);
+}
+.field-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 5px;
+  border-radius: 5px;
+  text-align: left;
+}
+.field-header:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.field-type-icon {
+  display: inline-flex;
+  color: var(--faint);
+  flex: 0 0 auto;
+}
+.field-type-icon.sorted {
+  color: var(--accent);
+}
+.field-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sort-arrow {
+  display: inline-flex;
+  color: var(--accent);
+}
+.add-field-header {
+  width: 92px;
+  min-width: 92px;
+}
+.add-field-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--faint);
+  font-size: 11.5px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 5px;
+}
+.add-field-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.row-gutter {
+  text-align: center;
+  padding: 0 !important;
+}
+.row-menu-button {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--faint);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  opacity: 0;
+}
+.db-table tbody tr:hover .row-menu-button,
+.row-menu-button:focus-visible {
+  opacity: 1;
+}
+.row-menu-button:hover {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+.add-row-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--faint);
+  font-size: 12px;
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.add-row-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.db-hint {
+  padding: 7px 14px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+/* Cells ------------------------------------------------------------------- */
+.cell-input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 12.5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  color: var(--text);
+}
+.cell-input::placeholder {
+  color: transparent;
+}
+.cell-input:hover {
+  background: var(--hover);
+}
+.cell-input:focus {
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.number-input {
+  text-align: left;
+}
+.date-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.date-cell .cell-input {
+  font-size: 12px;
+  padding: 0 2px;
+  min-width: 104px;
+}
+.date-label {
+  font-size: 10.5px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.date-cell input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.4;
+  cursor: pointer;
+}
+.db-checkbox {
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--on-accent);
+  margin: 0 4px;
+}
+.db-checkbox:hover {
+  border-color: var(--accent);
+}
+.db-checkbox.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.cell-select-trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  min-width: 80px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 2px 3px;
+  border-radius: 5px;
+  text-align: left;
+  overflow: hidden;
+}
+.cell-select-trigger:hover {
+  background: var(--hover);
+}
+.cell-placeholder {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+.more-count {
+  font-size: 10.5px;
+  color: var(--faint);
+  flex: 0 0 auto;
+}
+.select-cell .menu-panel {
+  min-width: 190px;
+}
+.multi-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.add-option-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11.5px;
+  padding: 4px 6px;
+}
+
+/* Database footer --------------------------------------------------------- */
+.db-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+.db-footer-sep {
+  opacity: 0.5;
+}
+.db-footer .link-button {
+  margin-left: auto;
+  font-size: 10.5px;
+}
+
+/* Filter / sort controls -------------------------------------------------- */
+.control-panel {
+  width: 280px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.control-title {
+  font-size: 11px;
+  color: var(--faint);
+  font-weight: 600;
+  padding: 0 3px;
+}
+.control-row {
+  display: flex;
+  gap: 6px;
+}
+.control-row .input {
+  flex: 1;
+}
+.control-hint {
+  font-size: 10.5px;
+  color: var(--faint);
+  line-height: 1.6;
+  padding: 0 3px;
+}
+.control-panel .button {
+  align-self: flex-start;
+}
+
+/* Kanban ------------------------------------------------------------------ */
+.kanban-view {
+  padding: 12px 12px 4px;
+}
+.kanban-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 2px 10px;
+}
+.kanban-label {
+  font-size: 11px;
+  color: var(--faint);
+}
+.kanban-board {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  min-height: 300px;
+}
+.kanban-column {
+  flex: 0 0 252px;
+  width: 252px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 330px);
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.kanban-column.drag-over {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.kanban-column-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 7px 10px;
+  flex: 0 0 auto;
+}
+.kanban-column-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+  flex: 0 0 auto;
+}
+.kanban-column-dot[data-color="blue"] {
+  background: #5e8cb8;
+}
+.kanban-column-dot[data-color="green"] {
+  background: #5f9569;
+}
+.kanban-column-dot[data-color="amber"] {
+  background: #bf914b;
+}
+.kanban-column-dot[data-color="red"] {
+  background: #bb6a5c;
+}
+.kanban-column-dot[data-color="purple"] {
+  background: #8d72ad;
+}
+.kanban-column-title {
+  font-size: 12px;
+  font-weight: 600;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kanban-column-count {
+  font-size: 10px;
+  color: var(--faint);
+  background: var(--bg-elevated);
+  border-radius: 999px;
+  padding: 0 5px;
+  border: 1px solid var(--border-subtle);
+}
+.kanban-column-header .icon-button {
+  width: 22px;
+  height: 22px;
+}
+.kanban-column-body {
+  padding: 2px 6px 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.kanban-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 9px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.14s ease, transform 0.1s ease;
+}
+.kanban-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.kanban-card:active {
+  cursor: grabbing;
+}
+.kanban-card-top {
+  display: flex;
+  gap: 5px;
+  align-items: flex-start;
+}
+.kanban-grip {
+  color: var(--faint);
+  flex: 0 0 auto;
+  margin-top: 1px;
+  opacity: 0.6;
+}
+.kanban-card-title {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+  word-break: break-word;
+}
+.kanban-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding-left: 18px;
+}
+.kanban-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+.kanban-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--faint);
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 8px;
+}
+.kanban-empty:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+/* Calendar ---------------------------------------------------------------- */
+.calendar-view {
+  padding: 12px;
+}
+.calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px 10px;
+}
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.calendar-title {
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+.calendar-title:hover {
+  background: var(--hover);
+}
+.calendar-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border: 1px solid var(--border-subtle);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+.calendar-weekday {
+  padding: 6px 8px;
+  font-size: 10.5px;
+  color: var(--faint);
+  text-align: center;
+  font-weight: 600;
+}
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-left: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+}
+.calendar-cell {
+  min-height: 112px;
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 5px;
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.calendar-cell.outside {
+  background: var(--surface);
+}
+.calendar-cell.outside .calendar-date {
+  opacity: 0.4;
+}
+.calendar-cell.today {
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-elevated));
+}
+.calendar-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 20px;
+}
+.calendar-date {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.calendar-cell.today .calendar-date {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.calendar-add {
+  width: 18px;
+  height: 18px;
+  border: none;
+  background: transparent;
+  color: var(--faint);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+}
+.calendar-cell:hover .calendar-add {
+  opacity: 1;
+}
+.calendar-add:hover {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+.calendar-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.calendar-event {
+  border: none;
+  text-align: left;
+  background: var(--surface-strong);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 1.35;
+  padding: 2px 5px;
+  border-radius: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.calendar-event:hover {
+  background: var(--accent-soft);
+}
+.calendar-event.event-blue {
+  background: var(--chip-blue-bg);
+  color: var(--chip-blue-fg);
+}
+.calendar-event.event-green {
+  background: var(--chip-green-bg);
+  color: var(--chip-green-fg);
+}
+.calendar-event.event-amber {
+  background: var(--chip-amber-bg);
+  color: var(--chip-amber-fg);
+}
+.calendar-event.event-red {
+  background: var(--chip-red-bg);
+  color: var(--chip-red-fg);
+}
+.calendar-event.event-purple {
+  background: var(--chip-purple-bg);
+  color: var(--chip-purple-fg);
+}
+.calendar-more {
+  border: none;
+  background: transparent;
+  color: var(--faint);
+  font-size: 9.5px;
+  text-align: left;
+  padding: 1px 4px;
+}
+.calendar-more:hover {
+  color: var(--text);
+}
+.calendar-legend {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 4px 0;
+  font-size: 10px;
+  color: var(--faint);
+}
+
+/* Record drawer ----------------------------------------------------------- */
+.record-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 27, 24, 0.24);
+  z-index: 690;
+  display: flex;
+  justify-content: flex-end;
+  backdrop-filter: blur(1px);
+}
+.record-drawer {
+  width: min(440px, 92vw);
+  height: 100%;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  animation: drawer-in 0.2s ease;
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.record-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex: 0 0 auto;
+}
+.record-drawer-label {
+  font-size: 11px;
+  color: var(--faint);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.record-drawer-actions {
+  display: flex;
+  gap: 1px;
+}
+.record-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 20px 32px;
+}
+.record-title-block {
+  margin-bottom: 20px;
+}
+.record-eyebrow {
+  font-size: 10px;
+  color: var(--faint);
+  margin-bottom: 4px;
+}
+.record-title-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  padding: 0;
+}
+.record-title-input::placeholder {
+  color: var(--faint);
+}
+.record-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+.record-field {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 10px;
+  align-items: center;
+  min-height: 36px;
+  padding: 2px 0;
+}
+.record-field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--faint);
+  overflow: hidden;
+}
+.record-field-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-field-input {
+  min-width: 0;
+}
+.record-field-input .cell-input {
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.record-field-input .cell-input:hover {
+  border-color: var(--border);
+}
+.record-field-input .cell-input:focus {
+  background: var(--bg-elevated);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+.record-field-input .cell-select-trigger {
+  background: var(--surface);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.record-field-input .db-checkbox {
+  margin-left: 6px;
+}
+.record-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+/* Field dialog ------------------------------------------------------------ */
+.field-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.form-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.field-type-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.field-type-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 7px;
+  padding: 8px 9px;
+  text-align: left;
+}
+.field-type-card:hover {
+  border-color: var(--border-strong);
+}
+.field-type-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.field-type-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.field-type-hint {
+  font-size: 10px;
+  color: var(--faint);
+  line-height: 1.4;
+}
+.field-type-readonly {
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.option-color {
+  width: 64px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 4px;
+  font-size: 10px;
+  background: var(--surface);
+}
+.option-row .input {
+  flex: 1;
+}
+.option-add-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.option-add-row .input {
+  flex: 1;
+}
+
+@media (max-width: 720px) {
+  .db-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .db-toolbar-right {
+    width: 100%;
+  }
+  .db-search {
+    flex: 1;
+    width: auto;
+    min-width: 120px;
+  }
+  .record-field {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .field-type-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .calendar-cell {
+    min-height: 76px;
+  }
+}
