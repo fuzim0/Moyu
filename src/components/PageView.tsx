@@ -12,7 +12,7 @@ import { subscribeSync } from "../data/syncHub";
 import { RightPanel, type OutlineItem } from "./RightPanel";
 import { DatabasePage } from "../features/database/DatabasePage";
 
-export function PageView({ pageId }: { pageId: string }) {
+export function PageView({ pageId, isActive }: { pageId: string; isActive: boolean }) {
   const page = useAppStore((state) => state.pages.find((item) => item.id === pageId));
   const rightPanel = useAppStore((state) => state.settings.rightPanel);
   const setConflict = useAppStore((state) => state.setConflict);
@@ -58,9 +58,9 @@ export function PageView({ pageId }: { pageId: string }) {
   }, [page?.id, page?.kind]);
 
   useEffect(() => {
-    if (!page) return;
+    if (!page || !isActive) return;
     document.title = `${page.title || "无标题"} · 墨屿`;
-  }, [page?.title]);
+  }, [page?.title, isActive]);
 
   useEffect(() => {
     if (!page || page.kind !== "doc") return;
@@ -112,7 +112,7 @@ export function PageView({ pageId }: { pageId: string }) {
   }
 
   return (
-    <div className="page-view">
+    <div className={`page-view${isActive ? "" : " is-hidden"}`} aria-hidden={!isActive}>
       <div className="page-main">
         <div className="page-scroll" ref={scrollRef}>
           <PageHeader
@@ -120,6 +120,7 @@ export function PageView({ pageId }: { pageId: string }) {
             editorRef={editorRef}
             onFocusEditor={focusEditor}
             autoFocusTitle={!page.title}
+            isActive={isActive}
           />
           <div className={`page-body${page.kind === "database" ? " wide" : ""}`}>
             {page.kind === "database" ? (
@@ -155,6 +156,7 @@ export function PageView({ pageId }: { pageId: string }) {
                 key={page.id}
                 page={page}
                 initialContent={content}
+                isActive={isActive}
                 onEditorReady={handleEditorReady}
                 onOutline={handleOutline}
               />

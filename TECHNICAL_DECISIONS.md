@@ -116,3 +116,27 @@
 - `scripts/IconGen.cs` 生成 16/24/32/48/64/128/256 多尺寸 ICO；
 - 深绿色 `#3f6e5a` 圆方形 + 白色“墨”；
 - 主 EXE、安装器、卸载器、快捷方式和任务栏统一使用该 ICO。
+## 14. 多页面标签与编辑器状态
+
+- 页面身份使用现有 `Page.id`，标签保存 id 数组，不复制页面记录或数据库表。
+- 所有已打开页面的 `PageView` 保持挂载，通过 `.tab-page-host.is-hidden` 隐藏；只切换 `isActive`，不重新创建 TipTap。这样保留内容、撤销历史、滚动位置和选区。
+- 隐藏页面的 `BubbleToolbar` 不渲染其 portal；页面切换时关闭隐藏页的链接选择器/slash 菜单，避免浮层串页。
+- 标签列表只写 `sessionStorage`；没有为了标签增加 SQLite 字段。关闭标签前调用已有 `flushPage`；保存失败或 `saveManager` 检测到同步冲突时保留标签。
+- 页面删除后过滤标签并选择相邻标签；关闭全部标签显示 `EmptyWorkspace`。
+
+## 15. 状态栏与保存状态
+
+- `SaveState` 增加 `pageId`；store 维护 `saveStates: Record<pageId, SaveState>`。状态栏和页面标题只读取当前页面状态，后台保存不会串页。
+- PageEditor 将 `countWords` 结果写入 `pageStats[pageId]`；状态栏读取当前页，不在正文内布局。
+- 页面主体滚动容器与底部状态栏是 **右侧 main-column** 内的 flex 兄弟节点，不依赖 fixed 定位；状态栏不横跨左侧页面树，也不是窗口全局底栏。
+
+## 16. 选择工具栏扩展面板
+
+- 默认工具栏保持紧凑单行；末尾 `···` 打开扩展面板，使用现有 TipTap 命令和 Color/Highlight 扩展。
+- 文字颜色使用主题 CSS 变量作为真实 `TextStyle` 颜色；没有为截图中的评论/AI/技能制造无后端按钮。
+- 扩展面板采用与页面菜单一致的圆角、边框、阴影、分组标题和 hover/active tokens。
+
+## 17. 窗口默认位置
+
+- 首次启动的窗口 Bounds 在构造阶段可能被 DPI/主题初始化偏移；在 `Shown` 后按 `Screen.FromControl(this).WorkingArea` 重新居中，再保存状态。
+- 有保存状态时仍按原逻辑恢复并夹取到可用工作区。

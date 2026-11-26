@@ -9,7 +9,6 @@ import { BubbleToolbar } from "./BubbleToolbar";
 import { SlashMenu } from "./SlashMenu";
 import { BlockHandle } from "./BlockHandle";
 import { PagePicker } from "../components/PagePicker";
-import { SaveIndicator } from "../components/SaveIndicator";
 import { pickFile } from "../lib/files";
 import { countWords, headingOutline } from "../lib/json";
 import { saveAttachment } from "../data/attachments";
@@ -20,6 +19,7 @@ import { useAppStore } from "../state/store";
 interface PageEditorProps {
   page: Page;
   initialContent: PageContent;
+  isActive: boolean;
   onEditorReady?: (editor: Editor | null) => void;
   onOutline?: (items: { level: number; text: string; index: number }[]) => void;
 }
@@ -29,22 +29,23 @@ interface PageLinkRequest {
   to: number;
 }
 
-export function PageEditor({ page, initialContent, onEditorReady, onOutline }: PageEditorProps) {
+export function PageEditor({ page, initialContent, isActive, onEditorReady, onOutline }: PageEditorProps) {
   const spellcheck = useAppStore((state) => state.settings.spellcheck);
-  const showWordCount = useAppStore((state) => state.settings.showWordCount);
   const pushToast = useAppStore((state) => state.pushToast);
-  const saveState = useAppStore((state) => state.saveState);
+  const pageSaveState = useAppStore((state) => state.saveStates[page.id]);
   const conflict = useAppStore((state) => state.conflicts[page.id] ?? null);
   const setConflict = useAppStore((state) => state.setConflict);
+  const setPageStats = useAppStore((state) => state.setPageStats);
+  const setSaveState = useAppStore((state) => state.setSaveState);
   const openPage = useAppStore((state) => state.openPage);
 
   const editorRef = useRef<Editor | null>(null);
   const actionsRef = useRef<SlashActions | null>(null);
   const outlineTimer = useRef<number | null>(null);
-  const [stats, setStats] = useState(() => countWords(initialContent.text ?? ""));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pageLinkRequest, setPageLinkRequest] = useState<PageLinkRequest | null>(null);
   const contentStamp = useRef(initialContent.updatedAt);
+  const wasActive = useRef(isActive);
 
   const publishOutline = useCallback(
     (doc: JSONContent) => {
@@ -256,12 +257,13 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
       editorRef.current = created;
       onEditorReady?.(created);
       setContentVersion(page.id, initialContent.version);
-      setStats(countWords(created.getText()));
+      setPageStats(page.id, countWords(created.getText()));
+      setSaveState({ pageId: page.id, status: "saved", at: initialContent.updatedAt });
       publishOutline(created.getJSON());
     },
     onUpdate: ({ editor: updated }) => {
       scheduleSave(page.id, updated.getJSON(), updated.getText());
-      setStats(countWords(updated.getText()));
+      setPageStats(page.id, countWords(updated.getText()));
       publishOutline(updated.getJSON());
     },
   });
@@ -280,7 +282,7 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
       contentStamp.current = initialContent.updatedAt;
       editor.commands.setContent(initialContent.doc, { emitUpdate: false });
       setContentVersion(page.id, initialContent.version);
-      setStats(countWords(initialContent.text || editor.getText()));
+      setPageStats(page.id, countWords(initialContent.text || editor.getText()));
       publishOutline(initialContent.doc);
     }
   }, [editor, initialContent, page.id, publishOutline]);
@@ -289,7 +291,7 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
     if (!editor) return;
     editor.view.dom.setAttribute("spellcheck", String(spellcheck));
     const isE2E = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("e2e");
-    if (isE2E) {
+    if (isE2E && isActive) {
       (window as unknown as { __moyuEditor?: Editor }).__moyuEditor = editor;
     }
     return () => {
@@ -297,7 +299,22 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
         delete (window as unknown as { __moyuEditor?: Editor }).__moyuEditor;
       }
     };
-  }, [editor, spellcheck]);
+  }, [editor, spellcheck, isActive]);
+
+  useEffect(() => {
+    if (!isActive) {
+      setPageLinkRequest(null);
+      useSlashStoreClose();
+    }
+  }, [isActive]);
+
+  useEffect(() => {
+    if (isActive && !wasActive.current) {
+      const activeEditor = editorRef.current;
+      if (activeEditor) activeEditor.commands.focus();
+    }
+    wasActive.current = isActive;
+  }, [isActive]);
 
   useEffect(() => {
     const stored = readDraft(page.id);
@@ -307,10 +324,10 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
   }, [page.id, initialContent.updatedAt]);
 
   useEffect(() => {
-    if (saveState.status === "saved" && draft) {
+    if (pageSaveState?.status === "saved" && draft) {
       setDraft(null);
     }
-  }, [saveState.status, draft]);
+  }, [pageSaveState?.status, draft]);
 
   useEffect(() => {
     return () => {
@@ -346,7 +363,7 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
     acceptRemoteContent(page.id, conflict);
     contentStamp.current = conflict.updatedAt;
     editor.commands.setContent(conflict.doc, { emitUpdate: false });
-    setStats(countWords(conflict.text || editor.getText()));
+    setPageStats(page.id, countWords(conflict.text || editor.getText()));
     publishOutline(conflict.doc);
     setConflict(page.id, null);
     setDraft(null);
@@ -453,12 +470,12 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
           </button>
         </div>
       ) : null}
-      {saveState.status === "error" && !conflict ? (
+      {pageSaveState?.status === "error" && !conflict ? (
         <div className="draft-banner error">
           <AlertTriangle size={16} />
           <div className="draft-text">
             <strong>自动保存失败</strong>
-            <span>{saveState.error ?? "请检查浏览器存储空间，然后重试。"}</span>
+            <span>{pageSaveState.error ?? "请检查浏览器存储空间，然后重试。"}</span>
           </div>
           <button
             type="button"
@@ -472,22 +489,10 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
         </div>
       ) : null}
       <EditorContent editor={editor} />
-      <BubbleToolbar editor={editor} />
+      <BubbleToolbar editor={editor} isActive={isActive} />
       <BlockHandle editor={editor} />
       <SlashMenu />
       {pageLinkPicker}
-      <div className="editor-status">
-        {showWordCount ? (
-          <span>
-            {stats.words.toLocaleString("zh-CN")} 字 · {stats.chars.toLocaleString("zh-CN")} 字符
-          </span>
-        ) : (
-          <span />
-        )}
-        <span className="editor-status-right">
-          <SaveIndicator pageId={page.id} />
-        </span>
-      </div>
     </div>
   );
 }

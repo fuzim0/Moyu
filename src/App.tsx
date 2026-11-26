@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import { Sidebar } from "./components/Sidebar";
 import { PageView } from "./components/PageView";
 import { EmptyWorkspace } from "./components/EmptyWorkspace";
+import { PageTabs } from "./components/PageTabs";
+import { StatusBar } from "./components/StatusBar";
 import { SearchDialog } from "./components/SearchDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { WelcomeDialog } from "./components/WelcomeDialog";
@@ -54,6 +56,7 @@ export default function App() {
   const bootError = useAppStore((state) => state.bootError);
   const boot = useAppStore((state) => state.boot);
   const currentPageId = useAppStore((state) => state.currentPageId);
+  const openTabs = useAppStore((state) => state.openTabs);
   const sidebarCollapsed = useAppStore((state) => state.settings.sidebarCollapsed);
   const settings = useAppStore((state) => state.settings);
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
@@ -223,45 +226,60 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell" style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
-      <Sidebar />
-      {!sidebarCollapsed ? (
-        <div
-          className="sidebar-resizer"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="调整页面树宽度"
-          tabIndex={0}
-          onPointerDown={beginResize}
-          onDoubleClick={() => {
-            setSidebarWidth(272);
-            void updateSettings({ sidebarWidth: 272 });
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
-            event.preventDefault();
-            const next =
-              event.key === "Home"
-                ? 210
-                : event.key === "End"
-                  ? maxSidebarWidth()
-                  : clampSidebarWidth(sidebarWidth + (event.key === "ArrowRight" ? 16 : -16));
-            lastWidthRef.current = next;
-            setSidebarWidth(next);
-            scheduleWidthSave(next);
-          }}
-        />
-      ) : null}
-      <div className={`sidebar-scrim${sidebarCollapsed ? " hidden" : ""}`} onClick={toggleSidebar} aria-hidden />
-      <main className="main-area">
-        {bootError ? (
-          <BootScreen error={bootError} />
-        ) : (
-          <ErrorBoundary key={currentPageId ?? "empty"}>
-            {currentPageId ? <PageView pageId={currentPageId} /> : <EmptyWorkspace />}
-          </ErrorBoundary>
-        )}
-      </main>
+    <div className="app-frame">
+      <PageTabs />
+      <div className="app-shell" style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
+        <Sidebar />
+        {!sidebarCollapsed ? (
+          <div
+            className="sidebar-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="调整页面树宽度"
+            tabIndex={0}
+            onPointerDown={beginResize}
+            onDoubleClick={() => {
+              setSidebarWidth(272);
+              void updateSettings({ sidebarWidth: 272 });
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
+              event.preventDefault();
+              const next =
+                event.key === "Home"
+                  ? 210
+                  : event.key === "End"
+                    ? maxSidebarWidth()
+                    : clampSidebarWidth(sidebarWidth + (event.key === "ArrowRight" ? 16 : -16));
+              lastWidthRef.current = next;
+              setSidebarWidth(next);
+              scheduleWidthSave(next);
+            }}
+          />
+        ) : null}
+        <div className={`sidebar-scrim${sidebarCollapsed ? " hidden" : ""}`} onClick={toggleSidebar} aria-hidden />
+        <div className="main-column">
+          <main className="main-area">
+            {bootError ? (
+              <BootScreen error={bootError} />
+            ) : openTabs.length > 0 ? (
+              openTabs.map((pageId) => (
+                <div
+                  key={pageId}
+                  className={`tab-page-host${pageId === currentPageId ? "" : " is-hidden"}`}
+                >
+                  <ErrorBoundary>
+                    <PageView pageId={pageId} isActive={pageId === currentPageId} />
+                  </ErrorBoundary>
+                </div>
+              ))
+            ) : (
+              <EmptyWorkspace />
+            )}
+          </main>
+          <StatusBar />
+        </div>
+      </div>
       <SearchDialog />
       <SettingsDialog />
       <WelcomeDialog />

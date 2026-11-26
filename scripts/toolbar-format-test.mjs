@@ -10,7 +10,7 @@ if (await page.locator(".welcome-modal").count()) {
 }
 await page.keyboard.press("Control+n");
 await page.waitForTimeout(400);
-await page.locator(".page-title-input").fill("工具栏功能回归");
+await page.locator(".page-view:not(.is-hidden) .page-title-input").fill("工具栏功能回归");
 await page.waitForFunction(() => Boolean(window.__moyuEditor));
 await page.evaluate(() => window.__moyuEditor.commands.setContent("<p>工具栏功能回归文本</p><p>第二段</p>"));
 await page.waitForTimeout(300);

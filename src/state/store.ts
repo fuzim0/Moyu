@@ -17,7 +17,7 @@ import {
   updatePage,
 } from "../data/pages";
 
-import { flushAll, subscribeConflicts, subscribeSaveState, type SaveState } from "../data/saveManager";
+import { flushPage, getConflict, hasPendingForPage, subscribeConflicts, subscribeSaveState, type SaveState } from "../data/saveManager";
 import type { DataChangeEvent } from "../data/http";
 import { subscribeSync } from "../data/syncHub";
 import { getAncestorIds, getDescendantIds } from "../lib/tree";
@@ -25,6 +25,41 @@ import { createId } from "../lib/id";
 import { now } from "../lib/time";
 
 const EXPANDED_KEY = "moyu:expanded";
+const TABS_KEY = "moyu:open-tabs";
+
+export interface PageStats {
+  words: number;
+  chars: number;
+}
+
+interface StoredTabState {
+  tabs: string[];
+  current: string | null;
+}
+
+function loadTabState(): StoredTabState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(TABS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { tabs?: unknown; current?: unknown };
+    if (!Array.isArray(parsed.tabs)) return null;
+    const tabs = parsed.tabs.filter((value): value is string => typeof value === "string");
+    const current = typeof parsed.current === "string" ? parsed.current : null;
+    return { tabs: [...new Set(tabs)], current };
+  } catch {
+    return null;
+  }
+}
+
+function persistTabs(tabs: string[], current: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(TABS_KEY, JSON.stringify({ tabs, current }));
+  } catch {
+    /* non fatal */
+  }
+}
 
 function loadExpanded(): string[] {
   try {
@@ -90,6 +125,9 @@ export interface AppState {
   pages: Page[];
   settings: AppSettings;
   currentPageId: string | null;
+  openTabs: string[];
+  pageStats: Record<string, PageStats>;
+  saveStates: Record<string, SaveState>;
   expanded: Set<string>;
   welcomeOpen: boolean;
   searchOpen: boolean;
@@ -107,6 +145,7 @@ export interface AppState {
   boot: () => Promise<void>;
   refreshPages: () => Promise<void>;
   openPage: (pageId: string, options?: { replaceHistory?: boolean; silent?: boolean }) => Promise<void>;
+  closeTab: (pageId: string) => Promise<void>;
   closePage: () => void;
   createPage: (parentId?: string | null, options?: { title?: string; kind?: "doc" | "database" }) => Promise<Page | null>;
   patchPage: (pageId: string, patch: Partial<Page>) => Promise<void>;
@@ -119,6 +158,7 @@ export interface AppState {
   toggleExpanded: (pageId: string) => void;
   expandPages: (pageIds: string[]) => void;
   setSaveState: (state: SaveState) => void;
+  setPageStats: (pageId: string, stats: PageStats) => void;
   setConflict: (pageId: string, latest: PageContent | null) => void;
   setSyncState: (revision: number) => void;
   updateWorkspaceLogo: (dataUrl: string | null) => Promise<void>;
@@ -152,6 +192,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
     sidebarSections: { ...DEFAULT_SETTINGS.sidebarSections },
   },
   currentPageId: null,
+  openTabs: [],
+  pageStats: {},
+  saveStates: {},
   expanded: new Set(loadExpanded()),
   welcomeOpen: false,
   searchOpen: false,
@@ -176,34 +219,58 @@ export const useAppStore = create<AppState>()((set, get) => ({
       const pages = await listActivePages(workspace.id);
       const hashId = parseHashPageId();
       const candidates = pages.filter((page) => page.trashedAt === null);
-      const target =
+      const fallbackTarget =
         candidates.find((page) => page.id === hashId) ??
         candidates.find((page) => page.id === settings.lastPageId) ??
         candidates.find((page) => page.parentId === null) ??
         candidates[0] ??
         null;
+      const validIds = new Set(candidates.map((page) => page.id));
+      const storedTabs = loadTabState();
+      let openTabs: string[];
+      let activeId: string | null;
+      if (storedTabs) {
+        openTabs = storedTabs.tabs.filter((id) => validIds.has(id));
+        if (hashId && validIds.has(hashId)) {
+          if (!openTabs.includes(hashId)) openTabs.push(hashId);
+          activeId = hashId;
+        } else {
+          activeId = storedTabs.current && openTabs.includes(storedTabs.current)
+            ? storedTabs.current
+            : openTabs[0] ?? null;
+        }
+        if (activeId && !openTabs.includes(activeId)) openTabs.push(activeId);
+      } else {
+        openTabs = fallbackTarget ? [fallbackTarget.id] : [];
+        activeId = fallbackTarget?.id ?? null;
+      }
+      const activePage = activeId ? candidates.find((page) => page.id === activeId) ?? null : null;
       const expanded = new Set(loadExpanded());
-      if (target) for (const id of getAncestorIds(pages, target.id)) expanded.add(id);
+      if (activePage) for (const id of getAncestorIds(pages, activePage.id)) expanded.add(id);
       const onboarded = await getMeta("onboarded");
+      persistTabs(openTabs, activeId);
       set({
         booted: true,
         workspace,
         pages,
         settings,
-        currentPageId: target?.id ?? null,
+        currentPageId: activePage?.id ?? null,
+        openTabs,
         expanded,
         welcomeOpen: onboarded !== "1",
         bootError: null,
       });
-      if (target) {
-        await touchPage(target.id);
+      if (activePage) {
+        await touchPage(activePage.id);
         const at = now();
         set((state) => ({
-          pages: state.pages.map((page) => (page.id === target.id ? { ...page, visitedAt: at } : page)),
+          pages: state.pages.map((page) => (page.id === activePage.id ? { ...page, visitedAt: at } : page)),
         }));
-        writePageHash(target.id, true);
-        const next = await saveSettings({ lastPageId: target.id });
+        writePageHash(activePage.id, true);
+        const next = await saveSettings({ lastPageId: activePage.id });
         set({ settings: next });
+      } else {
+        writePageHash(null, true);
       }
     } catch (error) {
       console.error("启动工作空间失败", error);
@@ -219,18 +286,37 @@ export const useAppStore = create<AppState>()((set, get) => ({
   refreshPages: async () => {
     const workspace = get().workspace;
     if (!workspace) return;
+    const state = get();
     const pages = await listActivePages(workspace.id);
-    set({ pages });
+    const validIds = new Set(pages.map((page) => page.id));
+    const openTabs = state.openTabs.filter((id) => validIds.has(id));
+    let currentPageId = state.currentPageId;
+    if (currentPageId && !validIds.has(currentPageId)) {
+      currentPageId =
+        openTabs[0] ??
+        pages.find((page) => page.parentId === null)?.id ??
+        pages[0]?.id ??
+        null;
+    }
+    if (currentPageId && !openTabs.includes(currentPageId)) openTabs.push(currentPageId);
+    set({ pages, openTabs, currentPageId });
+    persistTabs(openTabs, currentPageId);
+    if (currentPageId !== state.currentPageId) writePageHash(currentPageId);
   },
 
   openPage: async (pageId, options = {}) => {
     const state = get();
-    if (!state.workspace || state.currentPageId === pageId) {
-      if (state.currentPageId === pageId) writePageHash(pageId, options.replaceHistory);
+    if (!state.workspace) return;
+    if (state.currentPageId === pageId) {
+      if (!state.openTabs.includes(pageId)) {
+        const openTabs = [...state.openTabs, pageId];
+        set({ openTabs });
+        persistTabs(openTabs, pageId);
+      }
+      writePageHash(pageId, options.replaceHistory);
       return;
     }
     try {
-      await flushAll();
       const page = await getPage(pageId);
       if (!page || page.trashedAt !== null) {
         get().pushToast("warning", "页面不存在或已在回收站中");
@@ -241,7 +327,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
       const expanded = new Set(state.expanded);
       for (const id of getAncestorIds(pages, pageId)) expanded.add(id);
       persistExpanded(expanded);
-      set({ currentPageId: pageId, pages, expanded });
+      const openTabs = state.openTabs.includes(pageId) ? state.openTabs : [...state.openTabs, pageId];
+      set({ currentPageId: pageId, pages, expanded, openTabs });
+      persistTabs(openTabs, pageId);
       if (!options.silent) writePageHash(pageId, options.replaceHistory);
       const settings = await saveSettings({ lastPageId: pageId });
       set({ settings });
@@ -251,8 +339,49 @@ export const useAppStore = create<AppState>()((set, get) => ({
     }
   },
 
+  closeTab: async (pageId) => {
+    const state = get();
+    const index = state.openTabs.indexOf(pageId);
+    if (index < 0) return;
+    if (getConflict(pageId)) {
+      get().pushToast("warning", "这个页面有未解决的同步冲突，请先处理后再关闭标签");
+      return;
+    }
+    if (hasPendingForPage(pageId)) {
+      try {
+        await flushPage(pageId);
+      } catch {
+        get().pushToast("error", "这个页面还有内容没有保存成功，标签已保留");
+        return;
+      }
+    }
+    if (getConflict(pageId)) {
+      get().pushToast("warning", "这个页面有未解决的同步冲突，请先处理后再关闭标签");
+      return;
+    }
+    const latest = get();
+    const openTabs = latest.openTabs.filter((id) => id !== pageId);
+    let currentPageId = latest.currentPageId;
+    if (currentPageId === pageId) {
+      currentPageId = openTabs[Math.min(index, openTabs.length - 1)] ?? null;
+    }
+    set({ openTabs, currentPageId });
+    persistTabs(openTabs, currentPageId);
+    writePageHash(currentPageId);
+    if (currentPageId) {
+      void touchPage(currentPageId);
+      void saveSettings({ lastPageId: currentPageId }).then((settings) => set({ settings })).catch(() => undefined);
+    }
+  },
+
   closePage: () => {
-    set({ currentPageId: null });
+    const currentPageId = get().currentPageId;
+    if (currentPageId) {
+      void get().closeTab(currentPageId);
+      return;
+    }
+    set({ currentPageId: null, openTabs: [] });
+    persistTabs([], null);
     writePageHash(null);
   },
 
@@ -347,20 +476,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const page = state.pages.find((item) => item.id === pageId);
     if (!page) return;
     try {
-      const ids = await trashPageRecord(pageId);
+      await trashPageRecord(pageId);
       await get().refreshPages();
-      if (state.currentPageId && ids.includes(state.currentPageId)) {
-        const next =
-          state.pages.find((item) => item.id === page.parentId && !ids.includes(item.id)) ??
-          state.pages.find((item) => item.id !== pageId && !ids.includes(item.id) && item.parentId === null) ??
-          state.pages.find((item) => !ids.includes(item.id)) ??
-          null;
-        if (next) await get().openPage(next.id);
-        else {
-          set({ currentPageId: null });
-          writePageHash(null);
-        }
-      }
       get().pushToast("info", `已将「${page.title || "无标题"}」移到回收站`, {
         label: "撤销",
         run: async () => {
@@ -412,7 +529,18 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ expanded });
   },
 
-  setSaveState: (saveState) => set({ saveState }),
+  setSaveState: (saveState) =>
+    set((state) => ({
+      saveState,
+      saveStates: saveState.pageId
+        ? { ...state.saveStates, [saveState.pageId]: saveState }
+        : state.saveStates,
+    })),
+
+  setPageStats: (pageId, pageStats) =>
+    set((state) => ({
+      pageStats: { ...state.pageStats, [pageId]: pageStats },
+    })),
 
   setConflict: (pageId, latest) =>
     set((state) => {
@@ -576,15 +704,4 @@ export function startAppSync(): () => void {
     stop();
     if (refreshTimer) clearTimeout(refreshTimer);
   };
-}
-
-/** Used by the global keyboard shortcut and the search dialog. */
-export async function searchWorkspace(query: string): Promise<SearchHit[]> {
-  const workspace = useAppStore.getState().workspace;
-  if (!workspace) return [];
-  return searchPages(workspace.id, query);
-}
-
-export async function saveNow(): Promise<void> {
-  await flushAll();
 }

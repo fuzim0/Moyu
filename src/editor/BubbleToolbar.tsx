@@ -7,6 +7,7 @@ import {
   Highlighter,
   Italic,
   Link2,
+  MoreHorizontal,
   Redo2,
   RemoveFormatting,
   Strikethrough,
@@ -19,6 +20,7 @@ import { applyBlockType, currentBlockLabel, currentBlockType, BLOCK_DEFINITIONS 
 
 interface BubbleToolbarProps {
   editor: Editor;
+  isActive: boolean;
 }
 
 interface BubblePosition {
@@ -35,7 +37,16 @@ const HIGHLIGHTS = [
   { label: "粉色", color: "var(--hl-pink)" },
 ];
 
-const TOOLBAR_HALF = 214;
+const TEXT_COLORS = [
+  { label: "默认", color: null },
+  { label: "深绿", color: "var(--accent)" },
+  { label: "红色", color: "var(--danger)" },
+  { label: "蓝色", color: "#3f6f9f" },
+  { label: "褐色", color: "#8a6a3b" },
+  { label: "灰色", color: "var(--muted)" },
+];
+
+const TOOLBAR_HALF = 236;
 
 function ToolButton({
   title,
@@ -64,13 +75,23 @@ function ToolButton({
   );
 }
 
-export function BubbleToolbar({ editor }: BubbleToolbarProps) {
+export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
   const [position, setPosition] = useState<BubblePosition>({ visible: false, left: 0, top: 0, below: false });
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isActive) return;
+    setPosition((current) => ({ ...current, visible: false }));
+    setLinkOpen(false);
+    setPaletteOpen(false);
+    setTypeMenuOpen(false);
+    setMoreOpen(false);
+  }, [isActive]);
 
   useEffect(() => {
     const update = () => {
@@ -80,6 +101,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
         setLinkOpen(false);
         setPaletteOpen(false);
         setTypeMenuOpen(false);
+        setMoreOpen(false);
         return;
       }
       try {
@@ -129,6 +151,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
       setLinkOpen(false);
       setPaletteOpen(false);
       setTypeMenuOpen(false);
+      setMoreOpen(false);
     }
   }, [position.visible]);
 
@@ -146,6 +169,8 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
     setLinkOpen((value) => !value);
     setPaletteOpen(false);
     setTypeMenuOpen(false);
+    setMoreOpen(false);
+    setMoreOpen(false);
   };
 
   const applyLink = () => {
@@ -170,7 +195,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
     return [...groups.entries()];
   }, []);
 
-  if (!position.visible) return null;
+  if (!isActive || !position.visible) return null;
 
   return createPortal(
     <div
@@ -189,6 +214,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
           setTypeMenuOpen((value) => !value);
           setPaletteOpen(false);
           setLinkOpen(false);
+          setMoreOpen(false);
         }}
       >
         <span className="bubble-block-icon">
@@ -219,6 +245,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
           setPaletteOpen((value) => !value);
           setLinkOpen(false);
           setTypeMenuOpen(false);
+          setMoreOpen(false);
         }}
       >
         <Highlighter size={15} />
@@ -244,6 +271,111 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
       <ToolButton title="重做 (Ctrl+Shift+Z)" onRun={() => editor.chain().focus().redo().run()}>
         <Redo2 size={15} />
       </ToolButton>
+
+      <span className="bubble-divider" />
+      <ToolButton
+        title="更多格式"
+        active={moreOpen}
+        onRun={() => {
+          setMoreOpen((value) => !value);
+          setPaletteOpen(false);
+          setLinkOpen(false);
+          setTypeMenuOpen(false);
+        }}
+      >
+        <MoreHorizontal size={16} />
+      </ToolButton>
+
+      {moreOpen ? (
+        <div className={`bubble-popover bubble-more-panel${position.top > window.innerHeight * 0.6 ? " above" : ""}`}>
+          <button
+            type="button"
+            className="bubble-more-block"
+            onMouseDown={(event) => {
+              event.preventDefault();
+              setTypeMenuOpen(true);
+              setMoreOpen(false);
+            }}
+          >
+            <span className="bubble-more-block-icon">
+              {block.id === "paragraph" ? <span className="bubble-block-t">T</span> : block.icon}
+            </span>
+            <span>{block.label}</span>
+            <ChevronDown size={13} className="bubble-more-block-arrow" />
+          </button>
+          <div className="bubble-more-rule" />
+          <div className="bubble-more-section">
+            <div className="bubble-more-label">文字颜色</div>
+            <div className="bubble-color-row">
+              {TEXT_COLORS.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  className={`bubble-color-choice${item.color ? "" : " is-default"}`}
+                  style={item.color ? { color: item.color } : undefined}
+                  title={item.label}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    if (item.color) editor.chain().focus().setColor(item.color).run();
+                    else editor.chain().focus().unsetColor().run();
+                    setMoreOpen(false);
+                  }}
+                >
+                  <span
+                    className="bubble-color-swatch"
+                    style={item.color ? { background: item.color } : undefined}
+                  >
+                    A
+                  </span>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="bubble-more-rule" />
+          <div className="bubble-more-section">
+            <div className="bubble-more-label">格式</div>
+            <div className="bubble-more-actions">
+              <button type="button" className={`bubble-more-action${editor.isActive("bold") ? " active" : ""}`} onMouseDown={(event) => { event.preventDefault(); editor.chain().focus().toggleBold().run(); }}>
+                <Bold size={15} /><span>加粗</span>
+              </button>
+              <button type="button" className={`bubble-more-action${editor.isActive("italic") ? " active" : ""}`} onMouseDown={(event) => { event.preventDefault(); editor.chain().focus().toggleItalic().run(); }}>
+                <Italic size={15} /><span>斜体</span>
+              </button>
+              <button type="button" className={`bubble-more-action${editor.isActive("underline") ? " active" : ""}`} onMouseDown={(event) => { event.preventDefault(); editor.chain().focus().toggleUnderline().run(); }}>
+                <UnderlineIcon size={15} /><span>下划线</span>
+              </button>
+              <button type="button" className={`bubble-more-action${editor.isActive("strike") ? " active" : ""}`} onMouseDown={(event) => { event.preventDefault(); editor.chain().focus().toggleStrike().run(); }}>
+                <Strikethrough size={15} /><span>删除线</span>
+              </button>
+              <button type="button" className={`bubble-more-action${editor.isActive("highlight") ? " active" : ""}`} onMouseDown={(event) => { event.preventDefault(); setPaletteOpen(true); setMoreOpen(false); }}>
+                <Highlighter size={15} /><span>高亮</span>
+              </button>
+              <button type="button" className={`bubble-more-action${editor.isActive("code") ? " active" : ""}`} onMouseDown={(event) => { event.preventDefault(); editor.chain().focus().toggleCode().run(); }}>
+                <Code size={15} /><span>行内代码</span>
+              </button>
+              <button type="button" className="bubble-more-action" onMouseDown={(event) => { event.preventDefault(); openLinkEditor(); }}>
+                <Link2 size={15} /><span>链接</span>
+              </button>
+              <button type="button" className="bubble-more-action" onMouseDown={(event) => { event.preventDefault(); editor.chain().focus().unsetAllMarks().run(); setMoreOpen(false); }}>
+                <RemoveFormatting size={15} /><span>清除格式</span>
+              </button>
+            </div>
+          </div>
+          <div className="bubble-more-rule" />
+          <div className="bubble-more-section">
+            <div className="bubble-more-label">历史</div>
+            <div className="bubble-more-actions compact">
+              <button type="button" className="bubble-more-action" onMouseDown={(event) => { event.preventDefault(); editor.chain().focus().undo().run(); }}>
+                <Undo2 size={15} /><span>撤销</span>
+              </button>
+              <button type="button" className="bubble-more-action" onMouseDown={(event) => { event.preventDefault(); editor.chain().focus().redo().run(); }}>
+                <Redo2 size={15} /><span>重做</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {paletteOpen ? (
         <div className="bubble-popover highlight-palette">

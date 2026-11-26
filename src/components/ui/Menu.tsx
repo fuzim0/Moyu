@@ -15,9 +15,10 @@ interface MenuProps {
   children: ReactNode | ((close: () => void) => ReactNode);
   align?: "start" | "end";
   className?: string;
+  panelClassName?: string;
 }
 
-export function Menu({ trigger, children, align = "start", className = "" }: MenuProps) {
+export function Menu({ trigger, children, align = "start", className = "", panelClassName = "" }: MenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useOutsideClick(ref, () => setOpen(false));
@@ -33,7 +34,7 @@ export function Menu({ trigger, children, align = "start", className = "" }: Men
     <div className={`menu-wrap ${className}`} ref={ref}>
       {trigger({ open, toggle: () => setOpen((value) => !value) })}
       {open ? (
-        <div className={`menu-panel ${align === "end" ? "align-end" : ""}`} role="menu">
+        <div className={`menu-panel ${align === "end" ? "align-end" : ""} ${panelClassName}`.trim()} role="menu">
           {typeof children === "function" ? children(() => setOpen(false)) : children}
         </div>
       ) : null}

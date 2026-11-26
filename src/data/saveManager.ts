@@ -6,6 +6,7 @@ import { ContentConflictError } from "./errors";
 export type SaveStatus = "saved" | "saving" | "pending" | "error";
 
 export interface SaveState {
+  pageId?: string;
   status: SaveStatus;
   at?: number;
   error?: string;
@@ -137,7 +138,7 @@ export function scheduleSave(pageId: string, doc: JSONContent, text: string): vo
   }, DEBOUNCE_MS);
   pending.set(pageId, entry);
   writeDraft(entry);
-  emit({ status: "pending", at: Date.now() });
+  emit({ pageId, status: "pending", at: Date.now() });
 }
 
 export async function flushPage(pageId: string): Promise<void> {
@@ -159,7 +160,7 @@ export async function flushPage(pageId: string): Promise<void> {
       const doc = entry.doc;
       const text = entry.text;
       const baseVersion = entry.baseVersion;
-      emit({ status: "saving", at: Date.now() });
+      emit({ pageId, status: "saving", at: Date.now() });
       try {
         const result = await savePageContent(pageId, doc, text, baseVersion);
         setContentVersion(pageId, result.version);
@@ -168,7 +169,7 @@ export async function flushPage(pageId: string): Promise<void> {
           clearDraft(pageId);
           conflicts.delete(pageId);
           emitConflict(pageId, null);
-          emit({ status: "saved", at: result.updatedAt });
+          emit({ pageId, status: "saved", at: result.updatedAt });
           return;
         }
         const current = pending.get(pageId);
@@ -178,11 +179,11 @@ export async function flushPage(pageId: string): Promise<void> {
           setContentVersion(pageId, error.currentVersion);
           conflicts.set(pageId, error.latest);
           emitConflict(pageId, error.latest);
-          emit({ status: "error", error: "该页面已在其他窗口更新，请选择保留哪个版本" });
+          emit({ pageId, status: "error", error: "该页面已在其他窗口更新，请选择保留哪个版本" });
           throw error;
         }
         const message = error instanceof Error ? error.message : "未知错误";
-        emit({ status: "error", error: "保存失败：" + message });
+        emit({ pageId, status: "error", error: "保存失败：" + message });
         throw error;
       }
     }
@@ -198,7 +199,7 @@ export async function flushPage(pageId: string): Promise<void> {
 export async function forceSavePage(pageId: string, doc: JSONContent, text: string): Promise<void> {
   const entry = pending.get(pageId);
   if (entry?.timer) clearTimeout(entry.timer);
-  emit({ status: "saving", at: Date.now() });
+  emit({ pageId, status: "saving", at: Date.now() });
   try {
     const result = await savePageContent(pageId, doc, text, undefined, true);
     setContentVersion(pageId, result.version);
@@ -206,10 +207,10 @@ export async function forceSavePage(pageId: string, doc: JSONContent, text: stri
     conflicts.delete(pageId);
     clearDraft(pageId);
     emitConflict(pageId, null);
-    emit({ status: "saved", at: result.updatedAt });
+    emit({ pageId, status: "saved", at: result.updatedAt });
   } catch (error) {
     const message = error instanceof Error ? error.message : "未知错误";
-    emit({ status: "error", error: "保存失败：" + message });
+    emit({ pageId, status: "error", error: "保存失败：" + message });
     throw error;
   }
 }
@@ -222,7 +223,7 @@ export function acceptRemoteContent(pageId: string, latest: PageContent): void {
   clearDraft(pageId);
   setContentVersion(pageId, latest.version);
   emitConflict(pageId, null);
-  emit({ status: "saved", at: latest.updatedAt });
+  emit({ pageId, status: "saved", at: latest.updatedAt });
 }
 
 export async function flushAll(): Promise<void> {

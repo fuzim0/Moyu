@@ -16,6 +16,7 @@ namespace MoyuDesktop
         private bool restoredMaximized;
         private bool lastMaximized;
         private bool stateLoaded;
+        private bool hasSavedState;
 
         public ShellWindow(DesktopApp app)
         {
@@ -27,6 +28,7 @@ namespace MoyuDesktop
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             WindowState saved = WindowStateStore.Load(app.DataDir);
+            hasSavedState = saved != null && saved.Width > 0 && saved.Height > 0;
             bool maximized;
             Rectangle bounds = WindowStateStore.Normalize(saved, MinimumSize, out maximized);
             restoredMaximized = maximized;
@@ -62,7 +64,26 @@ namespace MoyuDesktop
             Shown += delegate
             {
                 stateLoaded = true;
-                if (restoredMaximized) WindowState = FormWindowState.Maximized;
+                if (restoredMaximized)
+                {
+                    WindowState = FormWindowState.Maximized;
+                }
+                else if (!hasSavedState)
+                {
+                    // Bounds assigned before the handle exists can be displaced by
+                    // DPI/theme initialization. Center with the actual work area once
+                    // the native window exists, then persist that placement.
+                    Rectangle work = Screen.FromControl(this).WorkingArea;
+                    int width = Math.Min(1500, Math.Max(MinimumSize.Width, (int)(work.Width * 0.88)));
+                    int height = Math.Min(980, Math.Max(MinimumSize.Height, (int)(work.Height * 0.88)));
+                    width = Math.Min(width, work.Width);
+                    height = Math.Min(height, work.Height);
+                    Bounds = new Rectangle(
+                        work.Left + Math.Max(0, (work.Width - width) / 2),
+                        work.Top + Math.Max(0, (work.Height - height) / 2),
+                        width,
+                        height);
+                }
                 SaveWindowState();
             };
             FormClosing += delegate { SaveWindowState(); };

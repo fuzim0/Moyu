@@ -12,13 +12,14 @@ import {
   Star,
   Trash2,
   MoveRight as MoveIcon,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../state/store";
 import { getBreadcrumbs, getDescendantIds } from "../lib/tree";
 import { formatRelative } from "../lib/time";
 import { EmojiPicker } from "./EmojiPicker";
-import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "./ui/Menu";
 import { PagePicker } from "./PagePicker";
 import { exportPageMarkdown } from "../lib/pageExport";
 import type { Page } from "../types/models";
@@ -28,12 +29,15 @@ interface PageHeaderProps {
   editorRef: React.RefObject<Editor | null>;
   onFocusEditor: () => void;
   autoFocusTitle: boolean;
+  isActive: boolean;
 }
 
-export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: PageHeaderProps) {
+export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle, isActive }: PageHeaderProps) {
   const pages = useAppStore((state) => state.pages);
   const settings = useAppStore((state) => state.settings);
-  const saveState = useAppStore((state) => state.saveState);
+  const pageSaveState = useAppStore((state) => state.saveStates[page.id]);
+  const openTabs = useAppStore((state) => state.openTabs);
+  const closeTab = useAppStore((state) => state.closeTab);
   const patchPage = useAppStore((state) => state.patchPage);
   const toggleFavorite = useAppStore((state) => state.toggleFavorite);
   const duplicatePage = useAppStore((state) => state.duplicatePage);
@@ -63,14 +67,18 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
   }, [title]);
 
   useEffect(() => {
-    if (autoFocusTitle && page.title === "") {
+    if (!isActive) setMoveOpen(false);
+  }, [isActive]);
+
+  useEffect(() => {
+    if (isActive && autoFocusTitle && page.title === "") {
       const timer = window.setTimeout(() => {
         titleRef.current?.focus();
         titleRef.current?.setSelectionRange(0, 0);
       }, 120);
       return () => window.clearTimeout(timer);
     }
-  }, [autoFocusTitle, page.id, page.title]);
+  }, [autoFocusTitle, page.id, page.title, isActive]);
 
   const commitTitle = (value: string) => {
     if (titleTimer.current) window.clearTimeout(titleTimer.current);
@@ -81,7 +89,7 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
 
   const breadcrumbs = getBreadcrumbs(pages, page.id);
   const descendantIds = getDescendantIds(pages, page.id);
-  const editedAt = saveState.at ?? page.updatedAt;
+  const editedAt = pageSaveState?.at ?? page.updatedAt;
 
   return (
     <header className="page-header">
@@ -137,6 +145,7 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
           </button>
           <Menu
             align="end"
+            panelClassName="page-action-menu"
             trigger={({ toggle }) => (
               <button type="button" className="icon-button" title="页面操作" onClick={toggle}>
                 <MoreHorizontal size={18} />
@@ -145,6 +154,7 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
           >
             {(close) => (
               <>
+                <MenuLabel>页面</MenuLabel>
                 <MenuItem
                   icon={<FilePlus2 size={16} />}
                   label="添加子页面"
@@ -154,27 +164,32 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
                   }}
                 />
                 <MenuItem
+                  icon={<Star size={16} fill={page.favorite ? "currentColor" : "none"} />}
+                  label={page.favorite ? "取消收藏" : "收藏页面"}
+                  active={page.favorite}
+                  onClick={() => {
+                    close();
+                    void toggleFavorite(page.id);
+                  }}
+                />
+                <MenuItem
                   icon={<Copy size={16} />}
-                  label="复制页面"
+                  label="创建副本"
                   onClick={() => {
                     close();
                     void duplicatePage(page.id);
                   }}
                 />
-                <MenuSeparator />
                 <MenuItem
-                  icon={<Download size={16} />}
-                  label="导出为 Markdown"
+                  icon={<MoveIcon size={16} />}
+                  label="移动到…"
                   onClick={() => {
                     close();
-                    void exportPageMarkdown(page)
-                      .then(() => pushToast("success", "Markdown 已导出"))
-                      .catch((error) => {
-                        console.error(error);
-                        pushToast("error", "导出失败，请重试");
-                      });
+                    setMoveOpen(true);
                   }}
                 />
+                <MenuSeparator />
+                <MenuLabel>链接与导出</MenuLabel>
                 <MenuItem
                   icon={<Link2 size={16} />}
                   label="复制页面链接"
@@ -188,11 +203,26 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
                   }}
                 />
                 <MenuItem
-                  icon={<MoveIcon size={16} />}
-                  label="移动到…"
+                  icon={<Download size={16} />}
+                  label="导出为 Markdown"
                   onClick={() => {
                     close();
-                    setMoveOpen(true);
+                    void exportPageMarkdown(page)
+                      .then(() => pushToast("success", "Markdown 已导出"))
+                      .catch((error) => {
+                        console.error(error);
+                        pushToast("error", "导出失败，请重试");
+                      });
+                  }}
+                />
+                <MenuSeparator />
+                <MenuItem
+                  icon={<X size={16} />}
+                  label="关闭标签"
+                  disabled={!openTabs.includes(page.id)}
+                  onClick={() => {
+                    close();
+                    void closeTab(page.id);
                   }}
                 />
                 <MenuSeparator />
@@ -215,6 +245,7 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
                     if (confirmed) await trashPage(page.id);
                   }}
                 />
+                <div className="menu-page-meta">上次编辑 · {formatRelative(editedAt)}</div>
               </>
             )}
           </Menu>

@@ -68,6 +68,7 @@ node scripts/test-backup-migration.mjs
 
 ```powershell
 # 先在 4203 启动 API 服务
+node scripts/stage2-tabs-test.mjs
 node scripts/ui-fix-test.mjs
 node scripts/toolbar-format-test.mjs
 node scripts/toolbar-clamp-check.mjs

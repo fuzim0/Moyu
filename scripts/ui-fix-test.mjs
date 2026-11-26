@@ -69,7 +69,7 @@ for (const width of [1100, 940, 800, 640]) {
   await page.setViewportSize({ width, height: 780 });
   await page.waitForTimeout(300);
   const metrics = await page.evaluate(() => {
-    const body = document.querySelector(".page-body");
+    const body = document.querySelector(".page-view:not(.is-hidden) .page-body");
     const main = document.querySelector(".main-area");
     const side = document.querySelector(".sidebar");
     return {
@@ -92,7 +92,7 @@ await page.waitForTimeout(300);
 // Compact toolbar on a fresh simple page.
 await page.keyboard.press("Control+n");
 await page.waitForTimeout(500);
-await page.locator(".page-title-input").fill("工具栏回归");
+await page.locator(".page-view:not(.is-hidden) .page-title-input").fill("工具栏回归");
 await page.waitForFunction(() => Boolean(window.__moyuEditor));
 await page.evaluate(() => window.__moyuEditor.commands.setContent("<p>选择这段文字测试浮动工具栏</p>"));
 await page.evaluate(() => window.__moyuEditor.commands.setTextSelection({ from: 1, to: 8 }));
