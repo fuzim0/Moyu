@@ -59,6 +59,37 @@ namespace MoyuDesktop
                         response["data"] = new Dictionary<string, object>();
                         break;
                     case "show-menu":
+                        int menuX = payload != null && payload.ContainsKey("x") ? Convert.ToInt32(payload["x"]) : 0;
+                        int menuY = payload != null && payload.ContainsKey("y") ? Convert.ToInt32(payload["y"]) : 0;
+                        window.ShowAppMenu(menuX, menuY);
+                        response["data"] = new Dictionary<string, object>();
+                        break;
+                    case "window-minimize":
+                        window.MinimizeWindow();
+                        response["data"] = new Dictionary<string, object>();
+                        break;
+                    case "window-toggle-maximize":
+                        window.ToggleMaximize();
+                        response["data"] = new Dictionary<string, object>();
+                        break;
+                    case "window-close":
+                        window.Close();
+                        response["data"] = new Dictionary<string, object>();
+                        break;
+                    case "window-drag-start":
+                        window.BeginWindowDrag(
+                            payload != null && payload.ContainsKey("x") ? Convert.ToInt32(payload["x"]) : 0,
+                            payload != null && payload.ContainsKey("y") ? Convert.ToInt32(payload["y"]) : 0);
+                        response["data"] = new Dictionary<string, object>();
+                        break;
+                    case "window-drag-move":
+                        window.MoveWindowDrag(
+                            payload != null && payload.ContainsKey("x") ? Convert.ToInt32(payload["x"]) : 0,
+                            payload != null && payload.ContainsKey("y") ? Convert.ToInt32(payload["y"]) : 0);
+                        response["data"] = new Dictionary<string, object>();
+                        break;
+                    case "window-drag-end":
+                        window.EndWindowDrag();
                         response["data"] = new Dictionary<string, object>();
                         break;
                     default:

@@ -996,6 +996,7 @@ const DEFAULT_SETTINGS = {
     sidebarWidth: 272,
     rightPanel: null,
     sidebarSections: { favorites: true, recents: true, pages: true },
+    autoBackupEnabled: true,
     backupIntervalMinutes: 30,
     backupDir: "",
     backupRetention: 10,
@@ -1351,7 +1352,7 @@ async function resetToEmptyWorkspace() {
         updatedAt: at,
     };
     const settings = { ...DEFAULT_SETTINGS };
-    await db.transaction("rw", [db.workspaces, db.pages, db.contents, db.databases, db.records, db.attachments, db.settings, db.links, db.meta], async () => {
+    await db.transaction("rw", [db.workspaces, db.pages, db.contents, db.databases, db.records, db.attachments, db.backups, db.settings, db.links, db.meta], async () => {
         await Promise.all([
             db.workspaces.clear(),
             db.pages.clear(),
@@ -1359,6 +1360,7 @@ async function resetToEmptyWorkspace() {
             db.databases.clear(),
             db.records.clear(),
             db.attachments.clear(),
+            db.backups.clear(),
             db.settings.clear(),
             db.links.clear(),
             db.meta.clear(),

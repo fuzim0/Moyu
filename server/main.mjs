@@ -257,7 +257,17 @@ async function handleApi(req, res, url) {
       return json(res, 200, await repo.getWorkspace());
     }
     if (parts[1] === "workspace" && parts[2] === "reset" && method === "POST") {
+      const body = await readJson(req).catch(() => ({}));
+      backupManager.stop();
+      if (backupManager.running) { try { await backupManager.running; } catch { /* ignore */ } }
       await repo.resetToEmptyWorkspace();
+      if (body && body.full) {
+        for (const sub of ["attachments", "backups", "branding"]) {
+          const target = path.join(dataDir, sub);
+          try { fs.rmSync(target, { recursive: true, force: true }); } catch { /* ignore */ }
+          try { fs.mkdirSync(target, { recursive: true }); } catch { /* ignore */ }
+        }
+      }
       settings = await repo.loadSettings();
       await backupManager.syncLogoFile();
       backupManager.schedule();
@@ -460,6 +470,7 @@ async function handleApi(req, res, url) {
     }
     if (parts[1] === "backups") {
       if (method === "GET" && parts.length === 2) return json(res, 200, await backupManager.list());
+      if (method === "GET" && parts[2] === "config" && parts.length === 3) return json(res, 200, { dir: backupManager.defaultDir() });
       if (method === "POST" && parts[2] === "create") {
         const body = await readJson(req);
         return json(res, 200, await backupManager.create(body.kind || "manual"));

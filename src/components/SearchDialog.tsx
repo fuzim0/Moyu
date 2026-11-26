@@ -5,6 +5,7 @@ import { searchPages, getRecentPages, searchDatabaseRecords } from "../data/page
 import type { Page, SearchHit } from "../types/models";
 import { flushAll } from "../data/saveManager";
 import { Modal } from "./ui/Modal";
+import { PageIcon } from "./PageIcon";
 
 interface RecordHit {
   page: Page;
@@ -158,7 +159,7 @@ export function SearchDialog() {
             }
           }}
         />
-        {loading ? <Loader2 size={16} className="spin" /> : <kbd className="search-esc">Esc</kbd>}
+        {loading ? <Loader2 size={16} className="spin" /> : null}
       </div>
       <div className="search-results" ref={listRef}>
         {showRecent ? (
@@ -180,7 +181,7 @@ export function SearchDialog() {
                     void openPage(page.id);
                   }}
                 >
-                  <span className="search-result-icon">{page.icon || (page.kind === "database" ? <Database size={16} /> : <FileText size={16} />)}</span>
+                  <span className="search-result-icon"><PageIcon value={page.icon} size={18} fallback={page.kind === "database" ? <Database size={16} /> : <FileText size={16} />} /></span>
                   <span className="search-result-main">
                     <span className="search-result-title">{page.title || "无标题"}</span>
                     <span className="search-result-snippet">{page.description || "最近打开"}</span>
@@ -189,11 +190,6 @@ export function SearchDialog() {
                 </button>
               ))
             )}
-            <div className="search-tips">
-              <span>输入关键词开始搜索</span>
-              <span>·</span>
-              <span>↑ ↓ 选择，Enter 打开</span>
-            </div>
           </>
         ) : items.length === 0 && !loading ? (
           <div className="search-empty">
@@ -213,7 +209,7 @@ export function SearchDialog() {
                 onMouseEnter={() => setIndex(hitIndex)}
                 onClick={() => openIndex(hitIndex)}
               >
-                <span className="search-result-icon">{hit.icon || (hit.kind === "database" ? <Database size={16} /> : <FileText size={16} />)}</span>
+                <span className="search-result-icon"><PageIcon value={hit.icon} size={18} fallback={hit.kind === "database" ? <Database size={16} /> : <FileText size={16} />} /></span>
                 <span className="search-result-main">
                   <span className="search-result-title">
                     <Highlighted text={hit.title} query={query} />
@@ -252,12 +248,6 @@ export function SearchDialog() {
             })}
           </>
         )}
-      </div>
-      <div className="search-dialog-footer">
-        <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-        <span><kbd>Enter</kbd> 打开</span>
-        <span><kbd>Esc</kbd> 关闭</span>
-        <span className="search-footer-right">搜索范围：标题、正文、数据库记录</span>
       </div>
     </Modal>
   );

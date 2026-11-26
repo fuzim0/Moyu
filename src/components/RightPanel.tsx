@@ -4,6 +4,7 @@ import { useAppStore } from "../state/store";
 import { getBacklinks } from "../data/pages";
 import { formatRelative } from "../lib/time";
 import type { Page } from "../types/models";
+import { PageIcon } from "./PageIcon";
 
 export interface OutlineItem {
   level: number;
@@ -98,7 +99,7 @@ export function RightPanel({ pageId, outline, onJump }: RightPanelProps) {
             {backlinks.map((page) => (
               <li key={page.id}>
                 <button type="button" className="backlink-item" onClick={() => openPage(page.id)}>
-                  <span className="backlink-icon">{page.icon || "📄"}</span>
+                  <span className="backlink-icon"><PageIcon value={page.icon} size={16} fallback="📄" /></span>
                   <span className="backlink-main">
                     <span className="backlink-title">{page.title || "无标题"}</span>
                     <span className="backlink-meta">

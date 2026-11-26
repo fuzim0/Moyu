@@ -416,7 +416,7 @@ export async function resetToEmptyWorkspace(): Promise<void> {
   const settings: AppSettings = { ...DEFAULT_SETTINGS };
   await db.transaction(
     "rw",
-    [db.workspaces, db.pages, db.contents, db.databases, db.records, db.attachments, db.settings, db.links, db.meta],
+    [db.workspaces, db.pages, db.contents, db.databases, db.records, db.attachments, db.backups, db.settings, db.links, db.meta],
     async () => {
       await Promise.all([
         db.workspaces.clear(),
@@ -425,6 +425,7 @@ export async function resetToEmptyWorkspace(): Promise<void> {
         db.databases.clear(),
         db.records.clear(),
         db.attachments.clear(),
+        db.backups.clear(),
         db.settings.clear(),
         db.links.clear(),
         db.meta.clear(),

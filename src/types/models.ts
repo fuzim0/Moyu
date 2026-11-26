@@ -138,7 +138,9 @@ export interface AppSettings {
   sidebarWidth: number;
   rightPanel: "outline" | "backlinks" | null;
   sidebarSections: SidebarSections;
-  /** Auto backup interval in minutes; 0 disables automatic backups. */
+  /** Whether scheduled/automatic disk backups are enabled. */
+  autoBackupEnabled: boolean;
+  /** Auto backup interval in minutes. */
   backupIntervalMinutes: number;
   /** Absolute directory for automatic/manual disk backups. Empty means app default. */
   backupDir: string;
@@ -170,6 +172,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sidebarWidth: 272,
   rightPanel: null,
   sidebarSections: { favorites: true, recents: true, pages: true },
+  autoBackupEnabled: true,
   backupIntervalMinutes: 30,
   backupDir: "",
   backupRetention: 10,

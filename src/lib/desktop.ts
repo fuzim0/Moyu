@@ -82,7 +82,37 @@ export async function openPath(path: string): Promise<void> {
   }
 }
 
-export async function showAppMenu(): Promise<void> {
+export async function showAppMenu(point?: { x: number; y: number }): Promise<void> {
   if (!isDesktop()) return;
-  try { await requestDesktop("show-menu", {}); } catch { /* ignore */ }
+  try { await requestDesktop("show-menu", point || {}); } catch { /* ignore */ }
+}
+
+export async function windowMinimize(): Promise<void> {
+  if (!isDesktop()) return;
+  try { await requestDesktop("window-minimize", {}); } catch { /* ignore */ }
+}
+
+export async function windowToggleMaximize(): Promise<void> {
+  if (!isDesktop()) return;
+  try { await requestDesktop("window-toggle-maximize", {}); } catch { /* ignore */ }
+}
+
+export async function windowClose(): Promise<void> {
+  if (!isDesktop()) return;
+  try { await requestDesktop("window-close", {}); } catch { /* ignore */ }
+}
+
+export async function beginWindowDrag(x: number, y: number): Promise<void> {
+  if (!isDesktop()) return;
+  try { await requestDesktop("window-drag-start", { x, y }); } catch { /* ignore */ }
+}
+
+export async function moveWindowDrag(x: number, y: number): Promise<void> {
+  if (!isDesktop()) return;
+  try { await requestDesktop("window-drag-move", { x, y }, 15000); } catch { /* ignore */ }
+}
+
+export async function endWindowDrag(): Promise<void> {
+  if (!isDesktop()) return;
+  try { await requestDesktop("window-drag-end", {}); } catch { /* ignore */ }
 }

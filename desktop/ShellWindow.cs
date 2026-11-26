@@ -11,19 +11,24 @@ namespace MoyuDesktop
     {
         public DesktopApp App { get; private set; }
         private WebView2 webView;
-        private MenuStrip menu;
+        private ContextMenuStrip menu;
         private Timer stateTimer;
         private bool restoredMaximized;
         private bool lastMaximized;
         private bool stateLoaded;
         private bool hasSavedState;
+        private Rectangle dragStartBounds;
+        private Point dragStartPoint;
+        private Timer dragTimer;
+        private Timer nativeDragTimer;
 
         public ShellWindow(DesktopApp app)
         {
             App = app;
             Text = "墨屿";
             AutoScaleMode = AutoScaleMode.Dpi;
-            MinimumSize = new Size(860, 560);
+            FormBorderStyle = FormBorderStyle.None;
+            MinimumSize = new Size(640, 520);
             BackColor = Color.FromArgb(245, 243, 238);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -37,7 +42,6 @@ namespace MoyuDesktop
             Bounds = bounds;
 
             menu = BuildMenu();
-            MainMenuStrip = menu;
 
             webView = new WebView2();
             webView.Dock = DockStyle.Fill;
@@ -46,11 +50,35 @@ namespace MoyuDesktop
             layout.Dock = DockStyle.Fill;
             layout.ColumnCount = 1;
             layout.RowCount = 2;
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14f));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            layout.Controls.Add(menu, 0, 0);
+            Panel dragBar = new Panel();
+            dragBar.Dock = DockStyle.Fill;
+            dragBar.BackColor = Color.FromArgb(245, 243, 238);
+            dragBar.Cursor = Cursors.SizeAll;
+            dragBar.MouseDown += delegate(object sender, MouseEventArgs args)
+            {
+                if (args.Button != MouseButtons.Left) return;
+                StartNativeDrag();
+            };
+            dragBar.DoubleClick += delegate { ToggleMaximize(); };
+            layout.Controls.Add(dragBar, 0, 0);
             layout.Controls.Add(webView, 0, 1);
             Controls.Add(layout);
+            KeyPreview = true;
+            KeyDown += delegate(object sender, KeyEventArgs args)
+            {
+                if (args.Control && args.Shift && args.KeyCode == Keys.B)
+                {
+                    args.Handled = true;
+                    App.RequestBackup();
+                }
+                else if (args.KeyCode == Keys.F5)
+                {
+                    args.Handled = true;
+                    if (webView.CoreWebView2 != null) webView.CoreWebView2.Reload();
+                }
+            };
 
             stateTimer = new Timer();
             stateTimer.Interval = 650;
@@ -125,9 +153,9 @@ namespace MoyuDesktop
             }
         }
 
-        private MenuStrip BuildMenu()
+        private ContextMenuStrip BuildMenu()
         {
-            MenuStrip strip = new MenuStrip();
+            ContextMenuStrip strip = new ContextMenuStrip();
             ToolStripMenuItem file = new ToolStripMenuItem("文件(&F)");
             file.DropDownItems.Add(Item("立即备份", Keys.Control | Keys.Shift | Keys.B, delegate { App.RequestBackup(); }));
             file.DropDownItems.Add(new ToolStripSeparator());
@@ -171,6 +199,8 @@ namespace MoyuDesktop
             strip.Items.Add(edit);
             strip.Items.Add(view);
             strip.Items.Add(help);
+            strip.ShowImageMargin = false;
+            strip.ShowItemToolTips = true;
             return strip;
         }
 
@@ -202,6 +232,147 @@ namespace MoyuDesktop
             if (next < 0.5) next = 0.5;
             if (next > 2.0) next = 2.0;
             webView.ZoomFactor = next;
+        }
+
+        public void ShowAppMenu(int x, int y)
+        {
+            try
+            {
+                Point point = x > 0 || y > 0 ? PointToScreen(new Point(x, y)) : Cursor.Position;
+                menu.Show(point);
+            }
+            catch (Exception ex) { App.Log("show app menu failed: " + ex.Message); }
+        }
+
+        private void StartNativeDrag()
+        {
+            if (WindowState == FormWindowState.Maximized) return;
+            dragStartBounds = Bounds;
+            dragStartPoint = Cursor.Position;
+            if (nativeDragTimer == null)
+            {
+                nativeDragTimer = new Timer();
+                nativeDragTimer.Interval = 16;
+                nativeDragTimer.Tick += delegate
+                {
+                    try
+                    {
+                        if ((Control.MouseButtons & MouseButtons.Left) == MouseButtons.None)
+                        {
+                            nativeDragTimer.Stop();
+                            return;
+                        }
+                        Point cursor = Cursor.Position;
+                        Location = new Point(
+                            dragStartBounds.Left + cursor.X - dragStartPoint.X,
+                            dragStartBounds.Top + cursor.Y - dragStartPoint.Y);
+                    }
+                    catch { nativeDragTimer.Stop(); }
+                };
+            }
+            nativeDragTimer.Start();
+        }
+
+        public void BeginWindowDrag(int x, int y)
+        {
+            if (WindowState == FormWindowState.Maximized) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action<int, int>(BeginWindowDrag), x, y);
+                return;
+            }
+            dragStartBounds = Bounds;
+            dragStartPoint = new Point(x, y);
+            if (dragTimer == null)
+            {
+                dragTimer = new Timer();
+                dragTimer.Interval = 16;
+                dragTimer.Tick += delegate
+                {
+                    try
+                    {
+                        if ((Control.MouseButtons & MouseButtons.Left) == MouseButtons.None)
+                        {
+                            EndWindowDrag();
+                            return;
+                        }
+                        // Movement is applied by MoveWindowDrag from pointer deltas.
+                        // This timer only releases the drag if the mouse-up message is lost.
+                    }
+                    catch { EndWindowDrag(); }
+                };
+            }
+            dragTimer.Start();
+        }
+
+        public void MoveWindowDrag(int x, int y)
+        {
+            if (WindowState != FormWindowState.Normal || dragStartBounds.Width <= 0) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action<int, int>(MoveWindowDrag), x, y);
+                return;
+            }
+            if (dragStartBounds.Width <= 0) return;
+            int left = dragStartBounds.Left + (x - dragStartPoint.X);
+            int top = dragStartBounds.Top + (y - dragStartPoint.Y);
+            Location = new Point(left, top);
+        }
+
+        public void EndWindowDrag()
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(EndWindowDrag));
+                return;
+            }
+            if (dragTimer != null) dragTimer.Stop();
+            dragStartBounds = Rectangle.Empty;
+        }
+
+        public void ToggleMaximize()
+        {
+            WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+        }
+
+        public void MinimizeWindow()
+        {
+            WindowState = FormWindowState.Minimized;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ReleaseCapture();
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                int border = unchecked((int)0x00EEF3F5); // COLORREF #F5F3EE
+                DwmSetWindowAttribute(Handle, 34, ref border, sizeof(int)); // DWMWA_BORDER_COLOR
+                int round = 2; // DWMWCP_ROUND
+                DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int)); // DWMWA_WINDOW_CORNER_PREFERENCE
+            }
+            catch { }
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                // Keep the native resize frame (and therefore edge resizing / snap)
+                // while removing the caption and menu strip from the visual chrome.
+                cp.Style |= 0x00040000; // WS_THICKFRAME
+                cp.Style &= ~0x00C00000; // WS_CAPTION
+                return cp;
+            }
         }
 
         private async System.Threading.Tasks.Task InitializeWebView()

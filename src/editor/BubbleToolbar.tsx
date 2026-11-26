@@ -46,7 +46,7 @@ const TEXT_COLORS = [
   { label: "灰色", color: "var(--muted)" },
 ];
 
-const TOOLBAR_HALF = 236;
+const TOOLBAR_HALF = 160;
 
 function ToolButton({
   title,
@@ -199,7 +199,7 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
 
   return createPortal(
     <div
-      className={`bubble-toolbar bubble-toolbar-compact${position.below ? " below" : ""}`}
+      className={`bubble-toolbar bubble-toolbar-compact bubble-toolbar-multiline${position.below ? " below" : ""}`}
       style={{ left: position.left, top: position.top }}
       ref={barRef}
       data-testid="bubble-toolbar"
@@ -287,7 +287,7 @@ export function BubbleToolbar({ editor, isActive }: BubbleToolbarProps) {
       </ToolButton>
 
       {moreOpen ? (
-        <div className={`bubble-popover bubble-more-panel${position.top > window.innerHeight * 0.6 ? " above" : ""}`}>
+        <div className={`bubble-popover bubble-more-panel${position.top > window.innerHeight * 0.6 ? " above" : ""}`} style={position.left < window.innerWidth / 2 ? { left: 0, right: "auto" } : undefined}>
           <button
             type="button"
             className="bubble-more-block"

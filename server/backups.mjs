@@ -189,11 +189,11 @@ export class BackupManager {
   }
 
   async _applyRetention(kind) {
-    if (kind !== "auto" && kind !== "quit") return;
+    if (kind !== "auto") return;
     const settings = this.getSettings();
     const keep = Math.max(1, Math.min(100, Number(settings.backupRetention) || 10));
     const rows = (await this.store.db.backups.toArray())
-      .filter((row) => row.kind === "auto" || row.kind === "quit")
+      .filter((row) => row.kind === "auto")
       .sort((a, b) => b.createdAt - a.createdAt);
     for (const row of rows.slice(keep)) {
       try { if (row.path && fs.existsSync(row.path)) fs.unlinkSync(row.path); } catch { /* ignore */ }
@@ -303,6 +303,7 @@ export class BackupManager {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const settings = this.getSettings();
+    if (settings.autoBackupEnabled === false) return;
     const minutes = Number(settings.backupIntervalMinutes) || 0;
     if (minutes <= 0) return;
     const last = Number(settings.lastBackupAt) || 0;

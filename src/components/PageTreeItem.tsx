@@ -16,6 +16,7 @@ import { getChildren, getDescendantIds, sortPages } from "../lib/tree";
 import type { Page } from "../types/models";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { PagePicker } from "./PagePicker";
+import { PageIcon } from "./PageIcon";
 
 export function PageRow({
   page,
@@ -129,13 +130,7 @@ export function PageRow({
         </button>
         <button type="button" className="tree-main" onClick={navigate}>
           <span className="tree-icon">
-            {page.icon ? (
-              page.icon
-            ) : page.kind === "database" ? (
-              <DatabaseIcon size={15} />
-            ) : (
-              <FileText size={15} />
-            )}
+            <PageIcon value={page.icon} size={16} fallback={page.kind === "database" ? <DatabaseIcon size={15} /> : <FileText size={15} />} />
           </span>
           {editing ? (
             <input

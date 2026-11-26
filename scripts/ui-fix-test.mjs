@@ -99,7 +99,7 @@ await page.evaluate(() => window.__moyuEditor.commands.setTextSelection({ from: 
 await page.waitForSelector(".bubble-toolbar-compact");
 const tb = await page.locator(".bubble-toolbar-compact").boundingBox();
 assert.ok(tb.width < 500, "toolbar too wide: " + tb.width);
-assert.ok(tb.height < 60, "toolbar too tall: " + tb.height);
+assert.ok(tb.height >= 70 && tb.height <= 140, "toolbar is not multi-row compact: " + tb.height);
 assert.equal(await page.locator('.bubble-toolbar-compact .bubble-button').count() >= 9, true);
 await page.locator(".bubble-toolbar-compact .bubble-block-trigger").click();
 await page.waitForSelector(".block-type-menu");

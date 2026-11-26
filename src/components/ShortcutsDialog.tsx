@@ -1,7 +1,7 @@
 import { useAppStore } from "../state/store";
 import { Modal } from "./ui/Modal";
 
-const GROUPS = [
+export const SHORTCUT_GROUPS = [
   {
     title: "页面与导航",
     items: [
@@ -48,7 +48,7 @@ export function ShortcutsDialog() {
       width={620}
     >
       <div className="shortcut-groups">
-        {GROUPS.map((group) => (
+        {SHORTCUT_GROUPS.map((group) => (
           <section key={group.title} className="shortcut-group">
             <h3>{group.title}</h3>
             <ul>

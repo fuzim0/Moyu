@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1
 2. 复制 `dist/` 到 `build/desktop/app/`；
 3. 复制 `node.exe`、WebView2 DLL、WebView2 Runtime 引导程序；
 4. 使用 `csc.exe` 编译 `MoyuDesktop.exe`（含 manifest 和图标）；
-5. 生成便携版 `build/Moyu-Portable-1.0.0.zip`；
+5. 生成便携版 `build/Moyu-Portable-1.0.0.zip`（根目录含 `portable.marker`，数据写入解压目录 `data\`）；
 6. 如指定 `-Installer`，调用 `build-custom-installer.ps1` 生成自包含安装包。
 
 如果 `MoyuDesktop.exe` 正在运行，Windows 会锁定它，脚本会提示先退出应用。
@@ -68,7 +68,7 @@ node scripts/test-backup-migration.mjs
 
 ```powershell
 # 先在 4203 启动 API 服务
-node scripts/stage2-tabs-test.mjs
+node scripts/stage3-ui-test.mjs
 node scripts/ui-fix-test.mjs
 node scripts/toolbar-format-test.mjs
 node scripts/toolbar-clamp-check.mjs

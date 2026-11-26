@@ -43,6 +43,15 @@ export async function resetWorkspaceLogo(): Promise<Workspace> {
   return request<Workspace>("/workspace/logo", { method: "DELETE" });
 }
 
-export async function resetToEmptyWorkspace(): Promise<void> {
-  await request("/workspace/reset", { method: "POST" });
+export interface AppPaths {
+  dataDir: string;
+  appDir: string;
+}
+
+export async function getAppPaths(): Promise<AppPaths> {
+  return request<AppPaths>("/health");
+}
+
+export async function resetToEmptyWorkspace(full = false): Promise<void> {
+  await request("/workspace/reset", { method: "POST", body: JSON.stringify({ full }) });
 }

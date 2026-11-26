@@ -21,6 +21,7 @@ namespace MoyuDesktop
         public string Url;
         public int Port;
         public bool DebugMode;
+        public bool PortableMode;
         public bool ExternalServer;
         public ServerProcess Server;
         public string LastError;
@@ -40,8 +41,15 @@ namespace MoyuDesktop
         {
             BaseDir = AppDomain.CurrentDomain.BaseDirectory;
             DataDir = Environment.GetEnvironmentVariable("MOYU_DATA_DIR");
-            if (string.IsNullOrEmpty(DataDir)) DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Moyu");
+            bool portable = File.Exists(Path.Combine(BaseDir, "portable.marker"));
+            if (string.IsNullOrEmpty(DataDir))
+            {
+                DataDir = portable
+                    ? Path.Combine(BaseDir, "data")
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Moyu");
+            }
             DataDir = Path.GetFullPath(DataDir);
+            PortableMode = portable;
             Directory.CreateDirectory(DataDir);
             Directory.CreateDirectory(Path.Combine(DataDir, "logs"));
             logFile = Path.Combine(DataDir, "logs", "desktop.log");
@@ -91,7 +99,7 @@ namespace MoyuDesktop
         {
             Log("starting app version 1.0.0");
             Log("os=" + Environment.OSVersion.VersionString + " arch=" + (IntPtr.Size * 8) + "bit clr=" + Environment.Version);
-            Log("base=" + BaseDir + " data=" + DataDir + " app=" + AppDir);
+            Log("base=" + BaseDir + " data=" + DataDir + " app=" + AppDir + " portable=" + PortableMode);
             Log("user=" + Environment.UserName + " session=" + Process.GetCurrentProcess().SessionId);
             Log("cwd=" + Environment.CurrentDirectory);
             Log("command=" + Environment.CommandLine);

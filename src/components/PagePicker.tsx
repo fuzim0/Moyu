@@ -4,6 +4,7 @@ import { useAppStore } from "../state/store";
 import { buildChildren } from "../lib/tree";
 import type { Page } from "../types/models";
 import { Modal } from "./ui/Modal";
+import { PageIcon } from "./PageIcon";
 
 interface PagePickerProps {
   open: boolean;
@@ -113,7 +114,7 @@ export function PagePicker({ open, title = "选择页面", excludeIds = [], allo
                 onClick={() => onSelect(page)}
                 onMouseEnter={() => setIndex(itemIndex)}
               >
-                {page.kind === "database" ? <Database size={15} /> : page.icon ? <span className="picker-emoji">{page.icon}</span> : <FileText size={15} />}
+                <PageIcon value={page.icon} size={16} fallback={page.kind === "database" ? <Database size={15} /> : <FileText size={15} />} />
                 <span className="picker-title">{page.title || "无标题"}</span>
               </button>
             ))

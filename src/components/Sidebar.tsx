@@ -1,24 +1,17 @@
 import {
   ChevronRight,
-  HelpCircle,
-  Moon,
   PanelLeftClose,
   Plus,
   Search,
   Settings as SettingsIcon,
-  Sun,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAppStore } from "../state/store";
 import { getChildren, sortPages } from "../lib/tree";
-import { resolveTheme } from "../data/settings";
 import { PageRow } from "./PageTreeItem";
 import { WorkspaceLogoDialog } from "./WorkspaceLogoDialog";
+import { PageIcon } from "./PageIcon";
 import type { Page } from "../types/models";
-
-function isNarrowScreen(): boolean {
-  return typeof window !== "undefined" && window.innerWidth < 860;
-}
 
 function SectionHeader({
   title,
@@ -64,7 +57,6 @@ export function Sidebar() {
   const createPage = useAppStore((state) => state.createPage);
   const openSearch = useAppStore((state) => state.openSearch);
   const openSettings = useAppStore((state) => state.openSettings);
-  const setShortcutsOpen = useAppStore((state) => state.setShortcutsOpen);
   const openPage = useAppStore((state) => state.openPage);
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
   const updateSettings = useAppStore((state) => state.updateSettings);
@@ -82,7 +74,6 @@ export function Sidebar() {
         .slice(0, 5),
     [pages],
   );
-  const resolvedTheme = resolveTheme(settings.theme);
 
   const toggleSection = (key: keyof typeof sections) => {
     void updateSettings({ sidebarSections: { ...sections, [key]: !sections[key] } });
@@ -90,16 +81,10 @@ export function Sidebar() {
 
   const navigate = (page: Page) => {
     void openPage(page.id);
-    if (isNarrowScreen()) void updateSettings({ sidebarCollapsed: true });
-  };
-
-  const afterCreate = () => {
-    if (isNarrowScreen()) void updateSettings({ sidebarCollapsed: true });
   };
 
   const createRootPage = () => {
     void createPage(null);
-    afterCreate();
   };
 
   return (
@@ -145,7 +130,7 @@ export function Sidebar() {
             ) : (
               favorites.map((page) => (
                 <button type="button" key={page.id} className="simple-page-row" onClick={() => navigate(page)}>
-                  <span className="simple-page-icon">{page.icon || "📄"}</span>
+                  <span className="simple-page-icon"><PageIcon value={page.icon} size={16} fallback="📄" /></span>
                   <span className="simple-page-title">{page.title || "无标题"}</span>
                 </button>
               ))
@@ -166,7 +151,7 @@ export function Sidebar() {
             ) : (
               recents.map((page) => (
                 <button type="button" key={page.id} className="simple-page-row" onClick={() => navigate(page)}>
-                  <span className="simple-page-icon">{page.icon || (page.kind === "database" ? "🗂️" : "📄")}</span>
+                  <span className="simple-page-icon"><PageIcon value={page.icon} size={16} fallback={page.kind === "database" ? "🗂️" : "📄"} /></span>
                   <span className="simple-page-title">{page.title || "无标题"}</span>
                 </button>
               ))
@@ -213,9 +198,7 @@ export function Sidebar() {
                     key={page.id}
                     page={page}
                     depth={0}
-                    onNavigate={() => {
-                      if (isNarrowScreen()) void updateSettings({ sidebarCollapsed: true });
-                    }}
+                    onNavigate={() => undefined}
                   />
                 ))
               )}
@@ -228,22 +211,6 @@ export function Sidebar() {
         <button type="button" className="sidebar-footer-button" onClick={openSettings} title="设置">
           <SettingsIcon size={16} />
           <span>设置</span>
-        </button>
-        <button
-          type="button"
-          className="sidebar-footer-button icon-only"
-          title={resolvedTheme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
-          onClick={() => void updateSettings({ theme: resolvedTheme === "dark" ? "light" : "dark" })}
-        >
-          {resolvedTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
-        <button
-          type="button"
-          className="sidebar-footer-button icon-only"
-          title="快捷键"
-          onClick={() => setShortcutsOpen(true)}
-        >
-          <HelpCircle size={16} />
         </button>
       </div>
       <WorkspaceLogoDialog open={logoOpen} onClose={() => setLogoOpen(false)} />

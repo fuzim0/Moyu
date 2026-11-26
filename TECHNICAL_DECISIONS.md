@@ -140,3 +140,21 @@
 
 - 首次启动的窗口 Bounds 在构造阶段可能被 DPI/主题初始化偏移；在 `Shown` 后按 `Screen.FromControl(this).WorkingArea` 重新居中，再保存状态。
 - 有保存状态时仍按原逻辑恢复并夹取到可用工作区。
+## 18. 无边框窗口与导航
+
+- WinForms `FormBorderStyle.None` + 原生 `WS_THICKFRAME`，保留可调整边缘，移除外层标题栏；Web 内嵌标题栏承载页面标签、`+`、应用菜单和窗口控制。
+- 原生 File/Edit/View/Help 收纳进 `ContextMenuStrip`，Web 左侧“墨”按钮通过桥接在按钮下方弹出，保留原命令。
+- 页面树/搜索/面包屑/页面链接走导航模式：目标已开则切换，否则替换当前标签；顶部 `+` 的页面选择器是唯一主动建新标签入口。
+- 窗口最小尺寸 640×520；右侧面板保持 flex，不再在 1180px 以下固定到窗口边缘。
+
+## 19. 数据与图片
+
+- 自动备份新增 `autoBackupEnabled`，后端只清理 `auto` 备份；保留数量/间隔由 UI 输入整数并校验。
+- 全量 reset 清除 DB 表（含 backups 记录）、应用数据目录内 attachments/backups/branding 并重建；自定义外部备份目录不清理。
+- 页面图标使用 256×256 PNG data URL 写入 Page.icon；`PageIcon` 在标题、标签、树、搜索、反向链接统一渲染。
+- 页面图标/知识空间头像共用 `ImageCropDialog`：默认完整显示、拖动、缩放、确认；编辑器正文图片保持原始比例。
+
+## 20. 便携版数据目录
+
+- 便携 ZIP 根目录写 `portable.marker`；`DesktopApp` 检测到 marker 后使用 `<exe目录>\data`，否则使用 `%APPDATA%\Moyu`。
+- 安装包不包含 marker，安装版/便携版数据隔离；便携目录不可写时启动阶段报出具体数据路径和异常。

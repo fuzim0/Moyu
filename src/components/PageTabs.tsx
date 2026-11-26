@@ -1,6 +1,8 @@
 import { FileText, Plus, Table2, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../state/store";
+import { PagePicker } from "./PagePicker";
+import { PageIcon } from "./PageIcon";
 
 export function PageTabs() {
   const pages = useAppStore((state) => state.pages);
@@ -8,8 +10,8 @@ export function PageTabs() {
   const currentPageId = useAppStore((state) => state.currentPageId);
   const openPage = useAppStore((state) => state.openPage);
   const closeTab = useAppStore((state) => state.closeTab);
-  const createPage = useAppStore((state) => state.createPage);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const tabs = openTabs
     .map((id) => pages.find((page) => page.id === id))
@@ -52,13 +54,7 @@ export function PageTabs() {
                 }}
               >
                 <span className="page-tab-icon" aria-hidden>
-                  {page.icon ? (
-                    page.icon
-                  ) : page.kind === "database" ? (
-                    <Table2 size={13} />
-                  ) : (
-                    <FileText size={13} />
-                  )}
+                  <PageIcon value={page.icon} size={14} fallback={page.kind === "database" ? <Table2 size={13} /> : <FileText size={13} />} />
                 </span>
                 <span className="page-tab-title">{page.title || "无标题"}</span>
                 <button
@@ -77,16 +73,25 @@ export function PageTabs() {
             );
           })
         )}
+        <button
+          type="button"
+          className="page-tab-new"
+          title="新选项卡"
+          aria-label="新选项卡"
+          onClick={() => setPickerOpen(true)}
+        >
+          <Plus size={15} />
+        </button>
       </div>
-      <button
-        type="button"
-        className="page-tab-new"
-        title="新建页面 (Ctrl+N)"
-        aria-label="新建页面"
-        onClick={() => void createPage(null)}
-      >
-        <Plus size={15} />
-      </button>
+      <PagePicker
+        open={pickerOpen}
+        title="在新选项卡中打开页面"
+        onSelect={(page) => {
+          setPickerOpen(false);
+          if (page) void openPage(page.id, { newTab: true });
+        }}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   );
 }

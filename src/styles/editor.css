@@ -1125,3 +1125,43 @@
     width: min(316px, calc(100vw - 24px));
   }
 }
+/* Compact multi-row selection toolbar ------------------------------------- */
+.bubble-toolbar-compact.bubble-toolbar-multiline {
+  width: 300px;
+  height: auto;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 9px;
+}
+.bubble-toolbar-multiline .bubble-block-trigger {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 30px;
+  padding: 0 7px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 5px 5px 0 0;
+}
+.bubble-toolbar-multiline .bubble-divider {
+  display: none;
+}
+.bubble-toolbar-multiline .bubble-button {
+  width: 100%;
+  height: 29px;
+  flex: none;
+}
+.bubble-toolbar-multiline .bubble-block-trigger .bubble-block-label {
+  max-width: none;
+}
+.bubble-toolbar-multiline .bubble-more-panel {
+  right: 0;
+  left: auto;
+}
+@media (max-width: 720px) {
+  .bubble-toolbar-compact.bubble-toolbar-multiline {
+    width: min(300px, calc(100vw - 20px));
+  }
+}

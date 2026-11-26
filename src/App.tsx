@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import { Sidebar } from "./components/Sidebar";
 import { PageView } from "./components/PageView";
 import { EmptyWorkspace } from "./components/EmptyWorkspace";
-import { PageTabs } from "./components/PageTabs";
+import { AppTitleBar } from "./components/AppTitleBar";
 import { StatusBar } from "./components/StatusBar";
 import { SearchDialog } from "./components/SearchDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -227,7 +227,7 @@ export default function App() {
 
   return (
     <div className="app-frame">
-      <PageTabs />
+      <AppTitleBar />
       <div className="app-shell" style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
         <Sidebar />
         {!sidebarCollapsed ? (

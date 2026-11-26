@@ -18,7 +18,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../state/store";
 import { getBreadcrumbs, getDescendantIds } from "../lib/tree";
 import { formatRelative } from "../lib/time";
-import { EmojiPicker } from "./EmojiPicker";
+import { PageIconPicker } from "./PageIconPicker";
+import { PageIcon } from "./PageIcon";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "./ui/Menu";
 import { PagePicker } from "./PagePicker";
 import { exportPageMarkdown } from "../lib/pageExport";
@@ -109,7 +110,7 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle, isA
                   onClick={() => openPage(item.id)}
                   title={item.title || "无标题"}
                 >
-                  {item.icon ? <span className="crumb-icon">{item.icon}</span> : null}
+                  {item.icon ? <PageIcon value={item.icon} size={12} className="crumb-icon" fallback="" /> : null}
                   <span className="crumb-text">{item.title || "无标题"}</span>
                 </button>
                 <ChevronRight size={12} className="crumb-sep" />
@@ -254,7 +255,7 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle, isA
 
       <div className="page-heading">
         <div className="page-icon-row">
-          <EmojiPicker
+          <PageIconPicker
             value={page.icon}
             onChange={(icon) => void patchPage(page.id, { icon })}
             onRemove={() => void patchPage(page.id, { icon: "" })}

@@ -51,6 +51,7 @@ Copy-Item (Join-Path $Root "README.md") $Build -Force
 Copy-Item (Join-Path $Root "MIGRATION.md") $Build -Force
 Copy-Item (Join-Path $Root "docs\DESKTOP.md") $Build -Force
 if (Test-Path (Join-Path $Build "run-test.cmd")) { Remove-Item (Join-Path $Build "run-test.cmd") -Force }
+if (Test-Path (Join-Path $Build "portable.marker")) { Remove-Item (Join-Path $Build "portable.marker") -Force }
 
 Write-Host "[3/6] 编译 WebView2 桌面壳"
 $Sources = @(Get-ChildItem (Join-Path $Root "desktop\*.cs") | ForEach-Object { $_.FullName })
@@ -73,6 +74,7 @@ $Portable = Join-Path $Root "build\Moyu-Portable"
 if (Test-Path $Portable) { Remove-Item -Recurse -Force $Portable }
 New-Item -ItemType Directory -Force $Portable | Out-Null
 Copy-Item -Recurse -Force (Join-Path $Build "*") $Portable
+Set-Content -Path (Join-Path $Portable "portable.marker") -Encoding ASCII -Value "moyu-portable"
 $Cmd = "@echo off" + [char]13 + [char]10 + "start " + [char]34 + [char]34 + " " + [char]34 + "%~dp0MoyuDesktop.exe" + [char]34 + [char]13 + [char]10
 Set-Content -Path (Join-Path $Portable "Start-Moyu.cmd") -Encoding UTF8 -Value $Cmd
 $Zip = Join-Path $Root "build\Moyu-Portable-1.0.0.zip"

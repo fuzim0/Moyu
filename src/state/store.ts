@@ -144,7 +144,7 @@ export interface AppState {
 
   boot: () => Promise<void>;
   refreshPages: () => Promise<void>;
-  openPage: (pageId: string, options?: { replaceHistory?: boolean; silent?: boolean }) => Promise<void>;
+  openPage: (pageId: string, options?: { replaceHistory?: boolean; silent?: boolean; newTab?: boolean }) => Promise<void>;
   closeTab: (pageId: string) => Promise<void>;
   closePage: () => void;
   createPage: (parentId?: string | null, options?: { title?: string; kind?: "doc" | "database" }) => Promise<Page | null>;
@@ -322,12 +322,28 @@ export const useAppStore = create<AppState>()((set, get) => ({
         get().pushToast("warning", "页面不存在或已在回收站中");
         return;
       }
+      const existing = state.openTabs.includes(pageId);
+      if (!existing && !options.newTab && state.currentPageId && hasPendingForPage(state.currentPageId)) {
+        try {
+          await flushPage(state.currentPageId);
+        } catch {
+          get().pushToast("error", "当前页面还有内容没有保存成功，已保留当前标签");
+          return;
+        }
+      }
       await touchPage(pageId);
       const pages = await listActivePages(state.workspace.id);
       const expanded = new Set(state.expanded);
       for (const id of getAncestorIds(pages, pageId)) expanded.add(id);
       persistExpanded(expanded);
-      const openTabs = state.openTabs.includes(pageId) ? state.openTabs : [...state.openTabs, pageId];
+      let openTabs = state.openTabs;
+      if (!existing) {
+        if (options.newTab || !state.currentPageId || !state.openTabs.includes(state.currentPageId)) {
+          openTabs = [...state.openTabs, pageId];
+        } else {
+          openTabs = state.openTabs.map((id) => (id === state.currentPageId ? pageId : id));
+        }
+      }
       set({ currentPageId: pageId, pages, expanded, openTabs });
       persistTabs(openTabs, pageId);
       if (!options.silent) writePageHash(pageId, options.replaceHistory);

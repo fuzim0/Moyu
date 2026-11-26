@@ -22,11 +22,14 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../state/store";
 import { Modal } from "./ui/Modal";
+import { SHORTCUT_GROUPS } from "./ShortcutsDialog";
 import { cleanupUnusedAttachments, getStorageUsage, type StorageUsage } from "../data/attachments";
 import { listTrashedPages } from "../data/pages";
 import { deletePagePermanently } from "../data/pages";
 import { buildBackupJson, buildBackupZip, buildMarkdownZip, importBackupFile, listBackups, createBackup, restoreBackup, deleteBackup, getBackupConfig, type BackupEntry } from "../data/backup";
-import { resetToEmptyWorkspace } from "../data/workspace";
+import { getAppPaths, resetToEmptyWorkspace } from "../data/workspace";
+import { ClearDataDialog } from "./ClearDataDialog";
+import { PageIcon } from "./PageIcon";
 import { importMarkdownFiles } from "../data/importMarkdown";
 import { applyAppearance, loadSettings } from "../data/settings";
 import { downloadBlob, dateStamp } from "../lib/files";
@@ -34,11 +37,12 @@ import { chooseDirectory, openPath } from "../lib/desktop";
 import { formatDateTime, formatFileSize } from "../lib/time";
 import type { AppSettings, Page } from "../types/models";
 
-type Tab = "appearance" | "editor" | "data" | "about";
+type Tab = "appearance" | "editor" | "shortcuts" | "data" | "about";
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "appearance", label: "外观", icon: <Palette size={16} /> },
   { id: "editor", label: "编辑器", icon: <Keyboard size={16} /> },
+  { id: "shortcuts", label: "快捷键", icon: <Keyboard size={16} /> },
   { id: "data", label: "数据", icon: <Database size={16} /> },
   { id: "about", label: "关于", icon: <Info size={16} /> },
 ];
@@ -53,7 +57,6 @@ export function SettingsDialog() {
   const pushToast = useAppStore((state) => state.pushToast);
   const requestConfirm = useAppStore((state) => state.requestConfirm);
   const restorePage = useAppStore((state) => state.restorePage);
-  const setShortcutsOpen = useAppStore((state) => state.setShortcutsOpen);
   const refreshPages = useAppStore((state) => state.refreshPages);
   const openPage = useAppStore((state) => state.openPage);
 
@@ -65,19 +68,25 @@ export function SettingsDialog() {
   const [backups, setBackups] = useState<BackupEntry[]>([]);
   const [backupRoot, setBackupRoot] = useState("");
   const [backupDirDraft, setBackupDirDraft] = useState(settings.backupDir || "");
+  const [backupIntervalDraft, setBackupIntervalDraft] = useState(String(settings.backupIntervalMinutes));
+  const [backupRetentionDraft, setBackupRetentionDraft] = useState(String(settings.backupRetention));
   const [busy, setBusy] = useState<string | null>(null);
+  const [dataDir, setDataDir] = useState("");
+  const [clearOpen, setClearOpen] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
   const markdownRef = useRef<HTMLInputElement>(null);
 
   const refreshData = async () => {
     if (!workspace) return;
     try {
-      const [nextUsage, nextTrash, nextBackups, backupConfig] = await Promise.all([
+      const [nextUsage, nextTrash, nextBackups, backupConfig, paths] = await Promise.all([
         getStorageUsage(),
         listTrashedPages(workspace.id),
         listBackups(),
         getBackupConfig(),
+        getAppPaths(),
       ]);
+      setDataDir(paths.dataDir);
       setUsage(nextUsage);
       setUsageError(false);
       setTrash(nextTrash);
@@ -96,6 +105,8 @@ export function SettingsDialog() {
     if (open) {
       setWorkspaceName(workspace?.name ?? "");
       setBackupDirDraft(settings.backupDir || "");
+      setBackupIntervalDraft(String(settings.backupIntervalMinutes));
+      setBackupRetentionDraft(String(settings.backupRetention));
       void refreshData();
     }
   }, [open, workspace?.name]);
@@ -192,6 +203,26 @@ export function SettingsDialog() {
     if (kind === "quit") return "退出";
     if (kind === "import") return "导入前";
     return "手动";
+  };
+
+  const commitBackupNumbers = () => {
+    const interval = Number(backupIntervalDraft);
+    const retention = Number(backupRetentionDraft);
+    if (!Number.isInteger(interval) || interval < 5 || interval > 10080) {
+      setBackupIntervalDraft(String(settings.backupIntervalMinutes));
+      pushToast("warning", "自动备份间隔必须是 5–10080 之间的整数分钟");
+      return;
+    }
+    if (!Number.isInteger(retention) || retention < 1 || retention > 100) {
+      setBackupRetentionDraft(String(settings.backupRetention));
+      pushToast("warning", "自动备份数量必须是 1–100 之间的整数");
+      return;
+    }
+    setBackupIntervalDraft(String(interval));
+    setBackupRetentionDraft(String(retention));
+    if (interval !== settings.backupIntervalMinutes || retention !== settings.backupRetention) {
+      void updateSettings({ backupIntervalMinutes: interval, backupRetention: retention });
+    }
   };
 
   const handleBackupNow = async () => {
@@ -294,29 +325,19 @@ export function SettingsDialog() {
     }
   };
 
-  const handleClearAll = async () => {
-    const first = await requestConfirm({
-      title: "清空全部数据？",
-      message: "所有页面、数据库、附件与最近记录都会被删除。此操作无法撤销，请务必先导出备份。",
-      confirmLabel: "继续",
-      danger: true,
-    });
-    if (!first) return;
-    const second = await requestConfirm({
-      title: "最后确认",
-      message: "删除后将无法恢复。墨屿会恢复为一个空白工作空间。",
-      confirmLabel: "清空并重启",
-      danger: true,
-    });
-    if (!second) return;
+  const clearAllData = async () => {
     setBusy("reset");
     try {
-      await resetToEmptyWorkspace();
+      await resetToEmptyWorkspace(true);
+      try {
+        for (const key of Object.keys(localStorage)) if (key.startsWith("moyu:")) localStorage.removeItem(key);
+        for (const key of Object.keys(sessionStorage)) if (key.startsWith("moyu:")) sessionStorage.removeItem(key);
+      } catch { /* ignore */ }
       window.location.reload();
     } catch (error) {
       console.error(error);
-      pushToast("error", "清空数据失败");
       setBusy(null);
+      throw error;
     }
   };
 
@@ -345,6 +366,7 @@ export function SettingsDialog() {
   };
 
   return (
+    <>
     <Modal open={open} onClose={close} title="设置" subtitle="所有设置只保存在本机。" width={860} className="settings-modal">
       <div className="settings-layout">
         <nav className="settings-nav">
@@ -509,7 +531,7 @@ export function SettingsDialog() {
                 <p className="settings-hint">
                   输入 / 可以插入标题、列表、代码块、图片与页面链接。选中文字后会浮出格式工具栏。
                 </p>
-                <button type="button" className="button" onClick={() => setShortcutsOpen(true)}>
+                <button type="button" className="button" onClick={() => setTab("shortcuts")}>
                   <Keyboard size={15} /> 查看全部快捷键
                 </button>
               </section>
@@ -520,6 +542,28 @@ export function SettingsDialog() {
                 </p>
               </section>
             </>
+          ) : null}
+
+          {tab === "shortcuts" ? (
+            <section className="settings-section">
+              <h3>快捷键</h3>
+              <p className="settings-hint">以下快捷键在当前桌面应用中实际生效。macOS 上把 Ctrl 替换为 ⌘。</p>
+              <div className="shortcut-groups settings-shortcuts">
+                {SHORTCUT_GROUPS.map((group) => (
+                  <section key={group.title} className="shortcut-group">
+                    <h3>{group.title}</h3>
+                    <ul>
+                      {group.items.map(([keys, label]) => (
+                        <li key={keys}>
+                          <span>{label}</span>
+                          <span className="shortcut-keys">{keys.replace(/\s*\/\s*⌘/g, "")}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </section>
           ) : null}
 
           {tab === "data" ? (
@@ -551,18 +595,28 @@ export function SettingsDialog() {
                     </div>
                   </div>
                 </div>
-                {usageError ? <p className="settings-warning">无法读取浏览器存储配额，但数据仍保存在本地。</p> : null}
                 <p className="settings-hint">
                   墨屿使用本地 SQLite 数据库和文件目录保存页面、数据库与附件，不使用云端。数据目录与程序安装目录分离，卸载或更新程序不会删除它。
                 </p>
-                <button
-                  type="button"
-                  className="button ghost small"
-                  onClick={() => void handleCleanupAttachments()}
-                  disabled={busy !== null}
-                >
-                  <Trash2 size={14} /> {busy === "cleanup" ? "正在清理…" : "清理未引用附件"}
-                </button>
+                <div className="data-inline-actions">
+                  <button
+                    type="button"
+                    className="button small"
+                    onClick={() => void openPath(dataDir)}
+                    disabled={!dataDir}
+                  >
+                    <FolderOpen size={14} /> 打开本地应用数据库目录
+                  </button>
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    onClick={() => void handleCleanupAttachments()}
+                    disabled={busy !== null}
+                  >
+                    <Trash2 size={14} /> {busy === "cleanup" ? "正在清理…" : "清理未引用附件"}
+                  </button>
+                </div>
+                <p className="settings-hint data-path-hint">数据库目录：{dataDir || "读取中…"}</p>
               </section>
               <section className="settings-section">
                 <h3>自动磁盘备份</h3>
@@ -599,34 +653,59 @@ export function SettingsDialog() {
                       打开
                     </button>
                   </div>
+                  <label className="settings-toggle-row backup-enable-row">
+                    <div>
+                      <div className="settings-label">开启自动磁盘备份</div>
+                      <div className="settings-hint">关闭后不会再按计划生成新的自动备份；手动备份仍然可用。</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      className="switch"
+                      checked={settings.autoBackupEnabled}
+                      onChange={(event) => {
+                        const enabled = event.target.checked;
+                        if (enabled && !(Number(backupIntervalDraft) >= 5)) setBackupIntervalDraft("30");
+                        void updateSettings({ autoBackupEnabled: enabled, ...(enabled && !(Number(backupIntervalDraft) >= 5) ? { backupIntervalMinutes: 30 } : {}) });
+                      }}
+                    />
+                  </label>
                   <div className="backup-config-grid">
                     <label className="backup-config-item">
-                      <span>自动备份间隔</span>
-                      <select
+                      <span>自动备份间隔（分钟）</span>
+                      <input
                         className="input small"
-                        value={settings.backupIntervalMinutes}
-                        onChange={(event) => set({ backupIntervalMinutes: Number(event.target.value) })}
-                      >
-                        <option value={0}>关闭自动备份</option>
-                        <option value={15}>每 15 分钟</option>
-                        <option value={30}>每 30 分钟</option>
-                        <option value={60}>每小时</option>
-                        <option value={180}>每 3 小时</option>
-                        <option value={360}>每 6 小时</option>
-                      </select>
+                        type="number"
+                        inputMode="numeric"
+                        min={5}
+                        max={10080}
+                        step={1}
+                        value={backupIntervalDraft}
+                        disabled={!settings.autoBackupEnabled}
+                        onChange={(event) => setBackupIntervalDraft(event.target.value)}
+                        onBlur={commitBackupNumbers}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+                        }}
+                      />
+                      <small className="settings-hint">可填写 5–10080 的整数分钟。</small>
                     </label>
                     <label className="backup-config-item">
-                      <span>保留自动备份数量</span>
-                      <select
+                      <span>保存自动备份数量</span>
+                      <input
                         className="input small"
-                        value={settings.backupRetention}
-                        onChange={(event) => set({ backupRetention: Number(event.target.value) })}
-                      >
-                        <option value={3}>3 份</option>
-                        <option value={5}>5 份</option>
-                        <option value={10}>10 份</option>
-                        <option value={20}>20 份</option>
-                      </select>
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={100}
+                        step={1}
+                        value={backupRetentionDraft}
+                        onChange={(event) => setBackupRetentionDraft(event.target.value)}
+                        onBlur={commitBackupNumbers}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+                        }}
+                      />
+                      <small className="settings-hint">仅保留最近生成的指定数量的自动备份。当新备份超过此数量时，会自动删除最早的自动备份。</small>
                     </label>
                   </div>
                   <div className="backup-actions">
@@ -638,6 +717,15 @@ export function SettingsDialog() {
                     </span>
                   </div>
                 </div>
+              </section>
+              <section className="settings-section danger-section">
+                <h3>清空重置</h3>
+                <p className="settings-hint">
+                  清空本应用自己的页面、数据库、附件、设置、图标和备份，并恢复为空白工作空间。不会卸载软件或删除程序文件。
+                </p>
+                <button type="button" className="button danger-ghost" onClick={() => setClearOpen(true)}>
+                  <Trash2 size={15} /> 清空重置…
+                </button>
               </section>
               <section className="settings-section">
                 <h3>备份历史</h3>
@@ -752,7 +840,7 @@ export function SettingsDialog() {
                   <ul className="trash-list">
                     {trash.map((page) => (
                       <li key={page.id} className="trash-row">
-                        <span className="trash-icon">{page.icon || (page.kind === "database" ? "🗂️" : "📄")}</span>
+                        <span className="trash-icon"><PageIcon value={page.icon} size={16} fallback={page.kind === "database" ? "🗂️" : "📄"} /></span>
                         <div className="trash-main">
                           <span className="trash-title">{page.title || "无标题"}</span>
                           <span className="trash-meta">
@@ -780,15 +868,6 @@ export function SettingsDialog() {
                     ))}
                   </ul>
                 )}
-              </section>
-              <section className="settings-section danger-section">
-                <h3>危险操作</h3>
-                <p className="settings-hint">
-                  清空全部数据会删除页面、数据库、附件和设置，并恢复为空白工作空间。此操作不可撤销。
-                </p>
-                <button type="button" className="button danger-ghost" onClick={() => void handleClearAll()} disabled={busy !== null}>
-                  <AlertTriangle size={15} /> 清空全部数据
-                </button>
               </section>
             </>
           ) : null}
@@ -827,5 +906,12 @@ export function SettingsDialog() {
         </div>
       </div>
     </Modal>
+    <ClearDataDialog
+      open={clearOpen}
+      dataDir={dataDir}
+      onClose={() => setClearOpen(false)}
+      onConfirm={clearAllData}
+    />
+    </>
   );
 }
