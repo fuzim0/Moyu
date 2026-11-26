@@ -18,15 +18,26 @@ namespace MoyuDesktop
             {
                 if (!createdNew)
                 {
-                    if (!InstancePipe.SignalNewWindow())
+                    if (!InstancePipe.SignalActivate())
                     {
-                        MessageBox.Show("墨屿已经在运行。", "墨屿", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show("墨屿已经启动，正在尝试恢复已有窗口。\n若窗口仍未出现，请稍候再试。", "墨屿", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                     return;
                 }
 
-                DesktopApp app = new DesktopApp();
+                DesktopApp app;
+                try
+                {
+                    app = new DesktopApp();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("墨屿无法创建本地数据目录。\n\n" + DesktopApp.DescribeError(ex), "墨屿启动失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
                 app.UiContext = SynchronizationContext.Current;
+                InstancePipe.StartServer(app);
                 if (!app.Start())
                 {
                     MessageBox.Show(
@@ -37,8 +48,7 @@ namespace MoyuDesktop
                     return;
                 }
 
-                InstancePipe.StartServer(app);
-                app.CreateWindow();
+                app.CreateMainWindow();
                 Application.Run();
             }
         }

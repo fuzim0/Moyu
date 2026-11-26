@@ -23,7 +23,6 @@ import { subscribeSync } from "../data/syncHub";
 import { getAncestorIds, getDescendantIds } from "../lib/tree";
 import { createId } from "../lib/id";
 import { now } from "../lib/time";
-import { openNewWindow as openNewDesktopWindow } from "../lib/desktop";
 
 const EXPANDED_KEY = "moyu:expanded";
 
@@ -110,7 +109,6 @@ export interface AppState {
   openPage: (pageId: string, options?: { replaceHistory?: boolean; silent?: boolean }) => Promise<void>;
   closePage: () => void;
   createPage: (parentId?: string | null, options?: { title?: string; kind?: "doc" | "database" }) => Promise<Page | null>;
-  createDatabasePage: (parentId?: string | null) => Promise<Page | null>;
   patchPage: (pageId: string, patch: Partial<Page>) => Promise<void>;
   toggleFavorite: (pageId: string) => Promise<void>;
   duplicatePage: (pageId: string) => Promise<void>;
@@ -123,7 +121,6 @@ export interface AppState {
   setSaveState: (state: SaveState) => void;
   setConflict: (pageId: string, latest: PageContent | null) => void;
   setSyncState: (revision: number) => void;
-  openNewWindow: () => Promise<void>;
   updateWorkspaceLogo: (dataUrl: string | null) => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   toggleSidebar: () => void;
@@ -284,10 +281,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
     }
   },
 
-  createDatabasePage: async (parentId = null) => {
-    return get().createPage(parentId, { kind: "database", title: "新建数据库" });
-  },
-
   patchPage: async (pageId, patch) => {
     const previous = get().pages;
     set({
@@ -430,10 +423,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
     }),
 
   setSyncState: (revision) => set({ syncRevision: revision, lastSyncAt: Date.now() }),
-
-  openNewWindow: async () => {
-    await openNewDesktopWindow();
-  },
 
   updateWorkspaceLogo: async (dataUrl) => {
     try {

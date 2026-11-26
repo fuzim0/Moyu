@@ -10,6 +10,19 @@ $Icon = Join-Path $Root "desktop\moyu.ico"
 
 New-Item -ItemType Directory -Force $InstallOut | Out-Null
 
+Write-Host "[1/4] 编译安装后延迟启动器"
+$LauncherArgs = @(
+  "/nologo", "/target:winexe", "/platform:x64", "/codepage:65001",
+  ("/win32icon:" + $Icon), ("/win32manifest:" + $Manifest),
+  ("/out:" + (Join-Path $Build "MoyuLauncher.exe")),
+  "/r:System.dll",
+  (Join-Path $Root "installer\MoyuLauncher.cs")
+)
+if (Test-Path (Join-Path $Build "MoyuLauncher.exe")) { icacls (Join-Path $Build "MoyuLauncher.exe") /setintegritylevel Low | Out-Null; Remove-Item (Join-Path $Build "MoyuLauncher.exe") -Force }
+& $Csc @LauncherArgs
+if ($LASTEXITCODE -ne 0) { throw "启动器编译失败" }
+icacls (Join-Path $Build "MoyuLauncher.exe") /setintegritylevel Medium | Out-Null
+
 Write-Host "[1/4] 编译卸载程序"
 if (Test-Path (Join-Path $Build "MoyuUninstall.exe")) {
   icacls (Join-Path $Build "MoyuUninstall.exe") /setintegritylevel Low | Out-Null
@@ -46,7 +59,8 @@ $SetupArgs = @(
   ("/resource:" + $Payload + ",Payload.zip"),
   "/r:System.dll", "/r:System.Core.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll",
   "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll",
-  (Join-Path $Root "installer\MoyuSetup.cs")
+  (Join-Path $Root "installer\MoyuSetup.cs"),
+  (Join-Path $Root "installer\StartupTask.cs")
 )
 & $Csc @SetupArgs
 if ($LASTEXITCODE -ne 0) { throw "安装程序编译失败" }

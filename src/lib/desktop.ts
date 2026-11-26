@@ -61,18 +61,6 @@ function requestDesktop(type: string, payload: unknown = {}, timeout = 120000): 
   });
 }
 
-export async function openNewWindow(): Promise<void> {
-  if (isDesktop()) {
-    try {
-      await requestDesktop("new-window", {});
-      return;
-    } catch (error) {
-      console.warn("新建窗口失败", error);
-    }
-  }
-  window.open(window.location.href, "_blank", "noopener");
-}
-
 export async function chooseDirectory(initial?: string): Promise<string | null> {
   if (!isDesktop()) return null;
   try {

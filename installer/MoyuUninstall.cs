@@ -46,8 +46,9 @@ namespace MoyuUninstaller
             try
             {
                 System.Threading.Thread.Sleep(800);
-                CloseApp();
+                CloseApp(appDir);
                 DeleteShortcuts();
+                DeleteStartupTask();
                 DeleteRegistry();
                 DeleteDirectory(appDir);
                 if (!silent)
@@ -62,7 +63,7 @@ namespace MoyuUninstaller
             }
         }
 
-        private static void CloseApp()
+        private static void CloseApp(string appDir)
         {
             try
             {
@@ -72,6 +73,23 @@ namespace MoyuUninstaller
                     {
                         process.CloseMainWindow();
                         if (!process.WaitForExit(5000)) process.Kill();
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            try
+            {
+                foreach (Process process in Process.GetProcessesByName("node"))
+                {
+                    try
+                    {
+                        string executable = process.MainModule.FileName;
+                        if (!string.IsNullOrEmpty(executable) && executable.StartsWith(appDir, StringComparison.OrdinalIgnoreCase))
+                        {
+                            process.Kill();
+                            process.WaitForExit(3000);
+                        }
                     }
                     catch { }
                 }
@@ -88,6 +106,22 @@ namespace MoyuUninstaller
                 if (Directory.Exists(startMenu)) Directory.Delete(startMenu, true);
                 string desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "墨屿.lnk");
                 if (File.Exists(desktop)) File.Delete(desktop);
+            }
+            catch { }
+        }
+
+        private static void DeleteStartupTask()
+        {
+            try
+            {
+                System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo("schtasks.exe", "/Delete /F /TN MoyuStart");
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                info.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
+                using (System.Diagnostics.Process process = System.Diagnostics.Process.Start(info))
+                {
+                    if (process != null) process.WaitForExit(10000);
+                }
             }
             catch { }
         }

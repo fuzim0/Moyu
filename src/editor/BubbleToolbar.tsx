@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import {
   Bold,
   Check,
-  ChevronRight,
+  ChevronDown,
   Code,
   Highlighter,
   Italic,
@@ -34,6 +34,8 @@ const HIGHLIGHTS = [
   { label: "蓝色", color: "var(--hl-blue)" },
   { label: "粉色", color: "var(--hl-pink)" },
 ];
+
+const TOOLBAR_HALF = 214;
 
 function ToolButton({
   title,
@@ -85,13 +87,13 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
         const end = editor.view.coordsAtPos(selection.to);
         const editorRect = editor.view.dom.getBoundingClientRect();
         const rawLeft = (start.left + end.right) / 2;
-        const minLeft = Math.max(120, editorRect.left + 124);
-        const maxLeft = Math.min(window.innerWidth - 120, editorRect.right - 124);
+        const minLeft = Math.max(TOOLBAR_HALF + 8, editorRect.left + TOOLBAR_HALF + 8);
+        const maxLeft = Math.min(window.innerWidth - TOOLBAR_HALF - 8, editorRect.right - TOOLBAR_HALF - 8);
         const left = maxLeft > minLeft ? Math.max(minLeft, Math.min(maxLeft, rawLeft)) : (minLeft + maxLeft) / 2;
-        const above = Math.min(start.top, end.top) - 12;
-        const below = above < 270;
-        const top = below ? Math.max(start.bottom, end.bottom) + 12 : above;
-        setPosition({ visible: true, left, top: Math.max(12, top), below });
+        const above = Math.min(start.top, end.top) - 8;
+        const below = above < 56;
+        const top = below ? Math.max(start.bottom, end.bottom) + 8 : above;
+        setPosition({ visible: true, left, top: Math.max(8, top), below });
       } catch {
         setPosition((current) => ({ ...current, visible: false }));
       }
@@ -132,11 +134,11 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
 
   const block = currentBlockLabel(editor);
   const blockId = currentBlockType(editor);
-  const menuSide = position.left + 120 + 316 < window.innerWidth ? "right" : "left";
-  const menuAbove = position.top + 440 > window.innerHeight;
+  const menuSide = position.left + TOOLBAR_HALF + 316 < window.innerWidth ? "right" : "left";
+  const menuAbove = position.top + 470 > window.innerHeight;
   const menuStyle = menuAbove
-    ? { bottom: -5, top: "auto" as const, maxHeight: Math.max(180, position.top - 18) }
-    : { top: -5, maxHeight: Math.max(180, window.innerHeight - position.top - 18) };
+    ? { bottom: "calc(100% + 6px)", top: "auto" as const, maxHeight: Math.max(180, position.top - 18) }
+    : { top: "calc(100% + 6px)", maxHeight: Math.max(180, window.innerHeight - position.top - 52) };
 
   const openLinkEditor = () => {
     const href = String(editor.getAttributes("link").href ?? "");
@@ -172,7 +174,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
 
   return createPortal(
     <div
-      className={`bubble-toolbar bubble-toolbar-vertical${position.below ? " below" : ""}`}
+      className={`bubble-toolbar bubble-toolbar-compact${position.below ? " below" : ""}`}
       style={{ left: position.left, top: position.top }}
       ref={barRef}
       data-testid="bubble-toolbar"
@@ -189,65 +191,63 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
           setLinkOpen(false);
         }}
       >
-        <span className="bubble-block-icon">{block.id === "paragraph" ? <span className="bubble-block-t">T</span> : block.icon}</span>
+        <span className="bubble-block-icon">
+          {block.id === "paragraph" ? <span className="bubble-block-t">T</span> : block.icon}
+        </span>
         <span className="bubble-block-label">{block.label}</span>
-        <ChevronRight size={14} className="bubble-block-arrow" />
+        <ChevronDown size={12} className="bubble-block-arrow" />
       </button>
 
-      <div className="bubble-separator" />
+      <span className="bubble-divider" />
 
-      <div className="bubble-row">
-        <ToolButton title="加粗 (Ctrl+B)" active={editor.isActive("bold")} onRun={() => editor.chain().focus().toggleBold().run()}>
-          <Bold size={16} />
-        </ToolButton>
-        <ToolButton title="斜体 (Ctrl+I)" active={editor.isActive("italic")} onRun={() => editor.chain().focus().toggleItalic().run()}>
-          <Italic size={16} />
-        </ToolButton>
-        <ToolButton title="下划线 (Ctrl+U)" active={editor.isActive("underline")} onRun={() => editor.chain().focus().toggleUnderline().run()}>
-          <UnderlineIcon size={16} />
-        </ToolButton>
-        <ToolButton title="删除线" active={editor.isActive("strike")} onRun={() => editor.chain().focus().toggleStrike().run()}>
-          <Strikethrough size={16} />
-        </ToolButton>
-        <ToolButton
-          title="高亮"
-          active={editor.isActive("highlight")}
-          onRun={() => {
-            setPaletteOpen((value) => !value);
-            setLinkOpen(false);
-            setTypeMenuOpen(false);
-          }}
-        >
-          <Highlighter size={16} />
-        </ToolButton>
-      </div>
+      <ToolButton title="加粗 (Ctrl+B)" active={editor.isActive("bold")} onRun={() => editor.chain().focus().toggleBold().run()}>
+        <Bold size={15} />
+      </ToolButton>
+      <ToolButton title="斜体 (Ctrl+I)" active={editor.isActive("italic")} onRun={() => editor.chain().focus().toggleItalic().run()}>
+        <Italic size={15} />
+      </ToolButton>
+      <ToolButton title="下划线 (Ctrl+U)" active={editor.isActive("underline")} onRun={() => editor.chain().focus().toggleUnderline().run()}>
+        <UnderlineIcon size={15} />
+      </ToolButton>
+      <ToolButton title="删除线" active={editor.isActive("strike")} onRun={() => editor.chain().focus().toggleStrike().run()}>
+        <Strikethrough size={15} />
+      </ToolButton>
+      <ToolButton
+        title="高亮"
+        active={editor.isActive("highlight")}
+        onRun={() => {
+          setPaletteOpen((value) => !value);
+          setLinkOpen(false);
+          setTypeMenuOpen(false);
+        }}
+      >
+        <Highlighter size={15} />
+      </ToolButton>
 
-      <div className="bubble-row">
-        <ToolButton title="行内代码" active={editor.isActive("code")} onRun={() => editor.chain().focus().toggleCode().run()}>
-          <Code size={16} />
-        </ToolButton>
-        <ToolButton title="普通链接" active={editor.isActive("link")} onRun={openLinkEditor}>
-          <Link2 size={16} />
-        </ToolButton>
-        <ToolButton title="清除格式" onRun={() => editor.chain().focus().unsetAllMarks().run()}>
-          <RemoveFormatting size={16} />
-        </ToolButton>
-      </div>
+      <span className="bubble-divider" />
 
-      <div className="bubble-separator" />
+      <ToolButton title="行内代码" active={editor.isActive("code")} onRun={() => editor.chain().focus().toggleCode().run()}>
+        <Code size={15} />
+      </ToolButton>
+      <ToolButton title="普通链接" active={editor.isActive("link")} onRun={openLinkEditor}>
+        <Link2 size={15} />
+      </ToolButton>
+      <ToolButton title="清除格式" onRun={() => editor.chain().focus().unsetAllMarks().run()}>
+        <RemoveFormatting size={15} />
+      </ToolButton>
 
-      <div className="bubble-row">
-        <ToolButton title="撤销 (Ctrl+Z)" onRun={() => editor.chain().focus().undo().run()}>
-          <Undo2 size={16} />
-        </ToolButton>
-        <ToolButton title="重做 (Ctrl+Shift+Z)" onRun={() => editor.chain().focus().redo().run()}>
-          <Redo2 size={16} />
-        </ToolButton>
-      </div>
+      <span className="bubble-divider" />
+
+      <ToolButton title="撤销 (Ctrl+Z)" onRun={() => editor.chain().focus().undo().run()}>
+        <Undo2 size={15} />
+      </ToolButton>
+      <ToolButton title="重做 (Ctrl+Shift+Z)" onRun={() => editor.chain().focus().redo().run()}>
+        <Redo2 size={15} />
+      </ToolButton>
 
       {paletteOpen ? (
         <div className="bubble-popover highlight-palette">
-          <span className="palette-label">高亮颜色</span>
+          <span className="palette-label">高亮</span>
           {HIGHLIGHTS.map((item) => (
             <button
               key={item.label}

@@ -134,6 +134,8 @@ export interface AppSettings {
   spellcheck: boolean;
   lastPageId: string | null;
   sidebarCollapsed: boolean;
+  /** Width of the page tree in CSS pixels. */
+  sidebarWidth: number;
   rightPanel: "outline" | "backlinks" | null;
   sidebarSections: SidebarSections;
   /** Auto backup interval in minutes; 0 disables automatic backups. */
@@ -165,6 +167,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   spellcheck: true,
   lastPageId: null,
   sidebarCollapsed: false,
+  sidebarWidth: 272,
   rightPanel: null,
   sidebarSections: { favorites: true, recents: true, pages: true },
   backupIntervalMinutes: 30,

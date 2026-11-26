@@ -1,14 +1,13 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
-using System.Web.Script.Serialization;
 
 namespace MoyuDesktop
 {
@@ -26,9 +25,12 @@ namespace MoyuDesktop
         public ServerProcess Server;
         public string LastError;
         public SynchronizationContext UiContext;
+        public string RuntimeVersion;
 
         private Task<CoreWebView2Environment> environmentTask;
-        private readonly List<ShellWindow> windows = new List<ShellWindow>();
+        private readonly object environmentLock = new object();
+        private ShellWindow mainWindow;
+        private volatile bool pendingActivate;
         private int quitting;
         private readonly string logFile;
 
@@ -73,7 +75,6 @@ namespace MoyuDesktop
             string portValue = Environment.GetEnvironmentVariable("MOYU_PORT");
             Port = 4177;
             if (!string.IsNullOrEmpty(portValue)) int.TryParse(portValue, out Port);
-
             DebugMode = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MOYU_DEBUG_PORT"));
         }
 
@@ -86,8 +87,70 @@ namespace MoyuDesktop
             catch { }
         }
 
+        public void LogStartupEnvironment()
+        {
+            Log("starting app version 1.0.0");
+            Log("os=" + Environment.OSVersion.VersionString + " arch=" + (IntPtr.Size * 8) + "bit clr=" + Environment.Version);
+            Log("base=" + BaseDir + " data=" + DataDir + " app=" + AppDir);
+            Log("user=" + Environment.UserName + " session=" + Process.GetCurrentProcess().SessionId);
+            Log("cwd=" + Environment.CurrentDirectory);
+            Log("command=" + Environment.CommandLine);
+            try
+            {
+                WindowsIdentity identity = WindowsIdentity.GetCurrent();
+                Log("identity=" + identity.Name + " authenticated=" + identity.IsAuthenticated);
+                foreach (IdentityReference group in identity.Groups)
+                {
+                    string sid = group.Value;
+                    if (sid.StartsWith("S-1-16-") || sid.StartsWith("S-1-15-2-")) Log("token-group=" + sid + " " + group.Translate(typeof(NTAccount)).Value);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("token inspection failed: " + ex.Message);
+            }
+            try
+            {
+                Log("webview2 runtime=" + GetRuntimeVersion());
+            }
+            catch (Exception ex)
+            {
+                Log("webview2 runtime detection failed: " + DescribeError(ex));
+            }
+        }
+
+        public string GetRuntimeVersion()
+        {
+            try
+            {
+                RuntimeVersion = CoreWebView2Environment.GetAvailableBrowserVersionString();
+                return RuntimeVersion ?? "";
+            }
+            catch (Exception ex)
+            {
+                RuntimeVersion = "";
+                Log("GetAvailableBrowserVersionString failed: " + DescribeError(ex));
+                return "";
+            }
+        }
+
+        public static string DescribeError(Exception ex)
+        {
+            if (ex == null) return "未知错误";
+            string hresult = "0x" + ex.HResult.ToString("X8");
+            Exception inner = ex;
+            string details = ex.Message + " (HRESULT " + hresult + ")";
+            while (inner.InnerException != null)
+            {
+                inner = inner.InnerException;
+                details += " -> " + inner.Message + " (HRESULT 0x" + inner.HResult.ToString("X8") + ")";
+            }
+            return details;
+        }
+
         public bool Start()
         {
+            LogStartupEnvironment();
             string externalUrl = Environment.GetEnvironmentVariable("MOYU_SERVER_URL");
             if (!string.IsNullOrEmpty(externalUrl))
             {
@@ -101,6 +164,7 @@ namespace MoyuDesktop
             if (!Server.Start(out error))
             {
                 LastError = error;
+                Log("local server failed: " + error);
                 return false;
             }
             Port = Server.Port;
@@ -110,43 +174,101 @@ namespace MoyuDesktop
 
         public Task<CoreWebView2Environment> GetEnvironmentAsync()
         {
-            if (environmentTask == null)
+            lock (environmentLock)
             {
-                string userData = Path.Combine(DataDir, "WebView2");
-                Directory.CreateDirectory(userData);
-                CoreWebView2EnvironmentOptions options = null;
-                string debugPort = Environment.GetEnvironmentVariable("MOYU_DEBUG_PORT");
-                if (!string.IsNullOrEmpty(debugPort))
+                if (environmentTask == null) environmentTask = CreateEnvironmentWithRetryAsync();
+                return environmentTask;
+            }
+        }
+
+        private async Task<CoreWebView2Environment> CreateEnvironmentWithRetryAsync()
+        {
+            string userData = Path.Combine(DataDir, "WebView2");
+            Directory.CreateDirectory(userData);
+            string probe = Path.Combine(userData, ".moyu-write-test-" + Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                File.WriteAllText(probe, "test", Encoding.UTF8);
+                File.Delete(probe);
+                Log("webview2 user data writable: " + userData);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("WebView2 用户数据目录不可写：\n" + userData + "\n\n" + DescribeError(ex));
+            }
+
+            CoreWebView2EnvironmentOptions options = null;
+            string debugPort = Environment.GetEnvironmentVariable("MOYU_DEBUG_PORT");
+            if (!string.IsNullOrEmpty(debugPort))
+            {
+                options = new CoreWebView2EnvironmentOptions("--remote-debugging-port=" + debugPort + " --remote-allow-origins=*");
+            }
+
+            Exception last = null;
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                try
                 {
-                    options = new CoreWebView2EnvironmentOptions("--remote-debugging-port=" + debugPort + " --remote-allow-origins=*");
+                    Log("creating webview2 environment attempt " + attempt + " runtime=" + (RuntimeVersion == null ? "" : RuntimeVersion));
+                    CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, userData, options).ConfigureAwait(false);
+                    if (environment == null) throw new Exception("CoreWebView2Environment.CreateAsync 返回 null");
+                    Log("webview2 environment ready");
+                    return environment;
                 }
-                environmentTask = CoreWebView2Environment.CreateAsync(null, userData, options);
+                catch (Exception ex)
+                {
+                    last = ex;
+                    Log("webview2 environment attempt " + attempt + " failed: " + DescribeError(ex));
+                }
+                if (attempt < 3) await Task.Delay(450 * attempt).ConfigureAwait(false);
             }
-            return environmentTask;
+            throw new Exception("WebView2 环境创建失败（已重试 3 次）。\n" + DescribeError(last));
         }
 
-        public void OpenWindow()
+        public void CreateMainWindow()
         {
-            if (UiContext != null)
+            if (mainWindow != null && !mainWindow.IsDisposed)
             {
-                UiContext.Post(delegate(object state) { CreateWindow(); }, null);
+                ActivateMainWindow();
+                return;
             }
-            else
-            {
-                CreateWindow();
-            }
-        }
-
-        public void CreateWindow()
-        {
             ShellWindow window = new ShellWindow(this);
-            windows.Add(window);
+            mainWindow = window;
             window.FormClosed += delegate(object sender, FormClosedEventArgs args)
             {
-                windows.Remove(window);
-                if (windows.Count == 0) BeginQuit();
+                if (mainWindow == window) mainWindow = null;
+                BeginQuit();
             };
             window.Show();
+            if (pendingActivate)
+            {
+                pendingActivate = false;
+                ActivateMainWindow();
+            }
+        }
+
+        public void ActivateMainWindow()
+        {
+            if (mainWindow == null || mainWindow.IsDisposed)
+            {
+                pendingActivate = true;
+                return;
+            }
+            if (mainWindow.InvokeRequired)
+            {
+                try { mainWindow.BeginInvoke(new Action(ActivateMainWindow)); } catch { }
+                return;
+            }
+            try
+            {
+                if (mainWindow.WindowState == FormWindowState.Minimized) mainWindow.WindowState = FormWindowState.Normal;
+                if (!mainWindow.Visible) mainWindow.Show();
+                mainWindow.Activate();
+                mainWindow.BringToFront();
+                mainWindow.Focus();
+                Log("existing main window activated");
+            }
+            catch (Exception ex) { Log("activate main window failed: " + ex.Message); }
         }
 
         public void BeginQuit()
@@ -165,7 +287,7 @@ namespace MoyuDesktop
         public void OpenDataFolder()
         {
             Directory.CreateDirectory(DataDir);
-            try { Process.Start("explorer.exe", DataDir); } catch { }
+            try { Process.Start("explorer.exe", "\"" + DataDir + "\""); } catch { }
         }
 
         public void RequestBackup()
@@ -202,7 +324,7 @@ namespace MoyuDesktop
                 "Ctrl/⌘ + N    新建页面\n" +
                 "Ctrl/⌘ + S    立即保存\n" +
                 "Ctrl/⌘ + ,    设置\n" +
-                "Ctrl + Shift + N    新建窗口\n\n" +
+                "Ctrl/⌘ + \\    收起/展开侧边栏\n\n" +
                 "文本格式\n" +
                 "Ctrl/⌘ + B / I / U    加粗 / 斜体 / 下划线\n" +
                 "Ctrl/⌘ + Z           撤销\n" +

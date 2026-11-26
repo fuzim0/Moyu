@@ -993,6 +993,7 @@ const DEFAULT_SETTINGS = {
     spellcheck: true,
     lastPageId: null,
     sidebarCollapsed: false,
+    sidebarWidth: 272,
     rightPanel: null,
     sidebarSections: { favorites: true, recents: true, pages: true },
     backupIntervalMinutes: 30,

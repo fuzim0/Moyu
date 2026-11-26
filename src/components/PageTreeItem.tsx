@@ -6,6 +6,7 @@ import {
   FileText,
   MoveRight,
   MoreHorizontal,
+  Plus,
   Star,
   Trash2,
 } from "lucide-react";
@@ -159,6 +160,19 @@ export function PageRow({
             <span className={`tree-title${page.title ? "" : " untitled"}`}>{page.title || "无标题"}</span>
           )}
           {page.favorite ? <Star size={11} className="tree-star" fill="currentColor" /> : null}
+        </button>
+        <button
+          type="button"
+          className="tree-add"
+          title={`在「${page.title || "无标题"}」下新建子页面`}
+          aria-label="新建子页面"
+          onClick={(event) => {
+            event.stopPropagation();
+            void createPage(page.id);
+            onNavigate?.();
+          }}
+        >
+          <Plus size={13} />
         </button>
         <Menu
           align="end"

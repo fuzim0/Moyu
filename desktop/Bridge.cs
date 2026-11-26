@@ -32,10 +32,6 @@ namespace MoyuDesktop
             {
                 switch (type)
                 {
-                    case "new-window":
-                        window.App.OpenWindow();
-                        response["data"] = new Dictionary<string, object>();
-                        break;
                     case "choose-folder":
                         string initial = payload != null && payload.ContainsKey("initial") ? Convert.ToString(payload["initial"]) : "";
                         FolderBrowserDialog dialog = new FolderBrowserDialog();

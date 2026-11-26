@@ -12,12 +12,14 @@
 推荐使用安装包：
 
 1. 运行 `Moyu-Setup-1.0.0.exe`。
-2. 如果系统缺少 Microsoft Edge WebView2 Runtime，安装程序会调用随包附带的官方引导程序安装。
-3. 从开始菜单或桌面快捷方式启动「墨屿」。
+2. 在安装界面确认或修改安装位置（可直接输入或浏览选择），如果系统缺少 Microsoft Edge WebView2 Runtime，安装程序会调用随包附带的官方引导程序安装。
+3. 从开始菜单或桌面快捷方式启动「墨屿」。安装器自动启动使用一次性当前用户任务，避免 WebView2 在安装器进程上下文中初始化失败。
 
 便携版解压后双击 `MoyuDesktop.exe` 或 `Start-Moyu.cmd`。便携版不写注册表，但数据仍默认保存在 `%APPDATA%\Moyu`，与程序目录分离。
 
-快捷键 `Ctrl+Shift+N` 或「文件 → 新建窗口」可打开第二个窗口。所有窗口共享同一个本地数据库，并会实时同步。
+> **SmartScreen：**当前发行文件没有 Authenticode 签名，Windows 可能显示“发布者未知”或下载安全提示。请核对 [RELEASE.md](RELEASE.md) 的 SHA-256，只从可信来源获取文件；不能通过修改 EXE 属性消除该提示。签名流程见 [docs/SIGNING.md](docs/SIGNING.md)。
+
+墨屿采用单实例运行：重复双击快捷方式、直接运行 `MoyuDesktop.exe`、或从安装程序自动启动时，只会激活已有主窗口，不会创建多个主窗口。
 
 ## 数据保存位置
 
@@ -40,14 +42,15 @@
 - 无限层级页面树、收藏、最近访问、拖拽排序、回收站。
 - 侧边栏「收藏 / 最近访问 / 页面」三段可独立折叠，状态保存在设置中，重启后保留。
 - 页面标题下方不再显示「添加一段页面描述」；数据库页不再显示「添加数据库说明」。旧数据中的描述字段仍保留在数据库和备份里。
-- 顶部只保留搜索入口；页面和数据库的新建入口移动到底部「新建」菜单，`Ctrl+N` 仍可用。
+- 顶部只保留搜索入口；页面树左下角不再有「+新建」。页面分组标题右侧提供精简的顶级页面新建按钮，每个页面行悬停时右侧显示子页面加号；不再提供新建数据库入口。
 - 知识空间头像支持本地 PNG/JPG/WEBP：可预览、缩放、拖动裁剪为圆角方形，立即保存，重启保留，可恢复默认；头像进入完整 ZIP 备份。
-- 编辑器浮动工具栏改为纵向分组：顶部块类型入口（普通文本显示为「T 普通文本 >」）、文字格式、链接/行内代码/清除格式、撤销/重做。块类型菜单与 `/` 菜单共用同一套定义和转换逻辑，转换保留文字。
+- 编辑器选择文字后的浮动工具栏改为紧凑的 Notion 风格单行分组：块类型入口、文字格式、链接/行内代码/清除格式、撤销/重做。块类型菜单与 `/` 菜单共用同一套定义和转换逻辑，转换保留文字。
 - 选中文字工具栏已移除「链接到页面」；普通 URL 链接、`/` 菜单中的页面链接、反向链接和页面链接系统仍保留。
 - 支持标题、列表、待办、引用、提示块、代码块、分割线、表格、图片、附件、高亮、Markdown 输入、自动保存、草稿恢复。
 - 数据库支持表格/看板/日历视图、字段、选项、筛选、排序、记录详情。
-- 多窗口实时同步；正文保存使用版本号校验，冲突时显示「保留我的 / 载入最新 / 另存副本」，绝不静默覆盖未保存编辑。
+- 单实例运行并激活已有主窗口；正文保存使用版本号校验，检测到异常冲突时显示「保留我的 / 载入最新 / 另存副本」，绝不静默覆盖未保存编辑。
 - 备份：手动、定时、退出应用时自动创建；可指定文件夹；保留数量可设置；SHA-256 校验；恢复前自动创建安全快照；恢复使用 SQLite `VACUUM INTO` 一致快照。
+- 页面树宽度可拖动调整，双击恢复默认，设置保存在本地 SQLite；窗口大小、位置和最大化状态在正常关闭时保存并在下次启动恢复。
 
 ## 从旧版浏览器版迁移
 
@@ -84,19 +87,22 @@ node scripts/test-store.mjs
 node scripts/test-repo-server.mjs
 node scripts/test-api.mjs
 node scripts/test-backup-migration.mjs
-node scripts/ui-redesign-test.mjs
-node scripts/multi-window-test.mjs
-node scripts/desktop-shell-test.mjs
+node scripts/ui-fix-test.mjs
+node scripts/toolbar-format-test.mjs
+node scripts/toolbar-clamp-check.mjs
 ```
 
 更完整的构建、测试和打包说明见 [docs/BUILD.md](docs/BUILD.md)，架构取舍见 [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md)，实际测试记录见 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)。
 
 ## 已知限制
 
-- 仅提供 Windows x64 版本；桌面壳依赖 Microsoft Edge WebView2 Runtime。
+- 仅提供 Windows x64 版本；桌面壳依赖 Microsoft Edge WebView2 Runtime。安装包会检测 Runtime，缺失时提示并可运行随包附带的官方引导程序。
+- 当前发行文件未进行 Authenticode 签名，SmartScreen 可能显示“发布者未知”；签名流程见 [docs/SIGNING.md](docs/SIGNING.md)，但消除 SmartScreen 信誉提示仍需合法证书和分发积累。
+- 安装后的“自动启动”通过一次性当前用户任务启动，以避免 WebView2 在安装器进程上下文中出现 `CO_E_SERVER_EXEC_FAILURE`；该任务在启动后保留为一次性任务，卸载时清理。
 - 未使用 Tauri/Rust：构建环境没有 Rust/MSVC，且当前 Electron 运行时在本机崩溃；改用原生 WinForms + WebView2 壳。详见架构文档。
-- 本地 HTTP 服务使用固定的内部回环端口 4177（不展示给用户）。如果该端口被其他程序占用，程序会启动失败。单实例互斥防止第二个墨屿进程抢占端口。
+- 本地 HTTP 服务使用固定的内部回环端口 4177（不展示给用户）。如果该端口被其他程序、残留进程占用，程序会启动失败并写入日志。单实例互斥防止第二个墨屿正常实例抢占端口。
 - 不支持自动更新；备份不是云同步。
 - 旧版迁移必须由用户先在原浏览器导出 ZIP；桌面程序不会扫描或修改浏览器 IndexedDB。
 - 外部网页链接会交给系统默认浏览器打开，不在应用内导航。
-- 原生文件夹选择器、菜单和窗口行为只在 Windows 上验证。
+- 原生文件夹选择器、菜单和窗口行为只在 Windows 上验证；SmartScreen 的发布者信誉无法由代码单方面保证。
+- 安装路径兼容中文、空格、常见符号和较长路径；超过 235 个字符会给出明确提示。

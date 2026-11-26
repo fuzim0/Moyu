@@ -12,18 +12,27 @@ namespace MoyuDesktop
         public DesktopApp App { get; private set; }
         private WebView2 webView;
         private MenuStrip menu;
-        private bool closingForQuit;
+        private Timer stateTimer;
+        private bool restoredMaximized;
+        private bool lastMaximized;
+        private bool stateLoaded;
 
         public ShellWindow(DesktopApp app)
         {
             App = app;
             Text = "墨屿";
-            Width = 1280;
-            Height = 860;
-            MinimumSize = new Size(880, 560);
-            StartPosition = FormStartPosition.CenterScreen;
+            AutoScaleMode = AutoScaleMode.Dpi;
+            MinimumSize = new Size(860, 560);
             BackColor = Color.FromArgb(245, 243, 238);
-            try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+
+            WindowState saved = WindowStateStore.Load(app.DataDir);
+            bool maximized;
+            Rectangle bounds = WindowStateStore.Normalize(saved, MinimumSize, out maximized);
+            restoredMaximized = maximized;
+            lastMaximized = maximized;
+            StartPosition = FormStartPosition.Manual;
+            Bounds = bounds;
 
             menu = BuildMenu();
             MainMenuStrip = menu;
@@ -41,21 +50,64 @@ namespace MoyuDesktop
             layout.Controls.Add(webView, 0, 1);
             Controls.Add(layout);
 
+            stateTimer = new Timer();
+            stateTimer.Interval = 650;
+            stateTimer.Tick += delegate
+            {
+                stateTimer.Stop();
+                SaveWindowState();
+            };
+            Resize += delegate { ScheduleWindowStateSave(); };
+            Move += delegate { ScheduleWindowStateSave(); };
+            Shown += delegate
+            {
+                stateLoaded = true;
+                if (restoredMaximized) WindowState = FormWindowState.Maximized;
+                SaveWindowState();
+            };
+            FormClosing += delegate { SaveWindowState(); };
             Load += async delegate(object sender, EventArgs e)
             {
                 await InitializeWebView();
             };
-            FormClosed += delegate(object sender, FormClosedEventArgs e)
+        }
+
+        private void ScheduleWindowStateSave()
+        {
+            if (!stateLoaded || WindowState == FormWindowState.Minimized) return;
+            if (WindowState == FormWindowState.Maximized) lastMaximized = true;
+            else if (WindowState == FormWindowState.Normal) lastMaximized = false;
+            stateTimer.Stop();
+            stateTimer.Start();
+        }
+
+        private void SaveWindowState()
+        {
+            try
             {
-                if (!closingForQuit) App.Log("window closed");
-            };
+                if (!stateLoaded && !Visible) return;
+                Rectangle normal = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                if (normal.Width < MinimumSize.Width) normal.Width = MinimumSize.Width;
+                if (normal.Height < MinimumSize.Height) normal.Height = MinimumSize.Height;
+                WindowStateStore.Save(App.DataDir, new WindowState
+                {
+                    Left = normal.Left,
+                    Top = normal.Top,
+                    Width = normal.Width,
+                    Height = normal.Height,
+                    Maximized = lastMaximized || WindowState == FormWindowState.Maximized
+                });
+            }
+            catch (Exception ex)
+            {
+                App.Log("save window state failed: " + ex.Message);
+            }
         }
 
         private MenuStrip BuildMenu()
         {
             MenuStrip strip = new MenuStrip();
             ToolStripMenuItem file = new ToolStripMenuItem("文件(&F)");
-            file.DropDownItems.Add(Item("新建窗口", Keys.Control | Keys.Shift | Keys.N, delegate { App.OpenWindow(); }));
             file.DropDownItems.Add(Item("立即备份", Keys.Control | Keys.Shift | Keys.B, delegate { App.RequestBackup(); }));
             file.DropDownItems.Add(new ToolStripSeparator());
             file.DropDownItems.Add(Item("打开数据文件夹", Keys.None, delegate { App.OpenDataFolder(); }));
@@ -135,10 +187,31 @@ namespace MoyuDesktop
         {
             try
             {
-                App.Log("initializing webview");
+                App.Log("initializing webview host");
+                string runtime = App.GetRuntimeVersion();
+                App.Log("webview2 runtime before init: " + (string.IsNullOrEmpty(runtime) ? "not detected" : runtime));
                 CoreWebView2Environment env = await App.GetEnvironmentAsync();
-                await webView.EnsureCoreWebView2Async(env);
-                CoreWebView2 core = webView.CoreWebView2;
+
+                CoreWebView2 core = null;
+                Exception last = null;
+                for (int attempt = 1; attempt <= 3; attempt++)
+                {
+                    try
+                    {
+                        App.Log("initializing webview controller attempt " + attempt);
+                        await webView.EnsureCoreWebView2Async(env);
+                        core = webView.CoreWebView2;
+                        if (core != null) break;
+                    }
+                    catch (Exception ex)
+                    {
+                        last = ex;
+                        App.Log("webview controller attempt " + attempt + " failed: " + DesktopApp.DescribeError(ex));
+                    }
+                    if (core == null && attempt < 3) await System.Threading.Tasks.Task.Delay(1000 * attempt);
+                }
+                if (core == null) throw new Exception("WebView2 Controller 初始化失败（已重试 3 次）。\n" + DesktopApp.DescribeError(last));
+
                 core.Settings.AreDevToolsEnabled = App.DebugMode;
                 core.Settings.IsStatusBarEnabled = false;
                 core.Settings.AreDefaultContextMenusEnabled = true;
@@ -159,21 +232,33 @@ namespace MoyuDesktop
                 core.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs args)
                 {
                     Uri uri;
-                    if (Uri.TryCreate(args.Uri, UriKind.Absolute, out uri))
+                    if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out uri)) return;
+                    if (uri.Scheme == "about") return;
+                    if (uri.Scheme == "http" || uri.Scheme == "https")
                     {
-                        if (uri.Scheme == "http" || uri.Scheme == "https")
-                        {
-                            if (uri.Host == "127.0.0.1" && uri.Port == App.Port) return;
-                            if (uri.Host == "localhost" && uri.Port == App.Port) return;
-                            args.Cancel = true;
-                            try { System.Diagnostics.Process.Start(uri.AbsoluteUri); } catch { }
-                        }
+                        if (uri.Host == "127.0.0.1" && uri.Port == App.Port) return;
+                        if (uri.Host == "localhost" && uri.Port == App.Port) return;
+                        args.Cancel = true;
+                        try { System.Diagnostics.Process.Start(uri.AbsoluteUri); } catch { }
+                    }
+                    else
+                    {
+                        args.Cancel = true;
                     }
                 };
                 core.NewWindowRequested += delegate(object sender, CoreWebView2NewWindowRequestedEventArgs args)
                 {
                     args.Handled = true;
-                    App.OpenWindow();
+                    Uri uri;
+                    if (Uri.TryCreate(args.Uri, UriKind.Absolute, out uri) && (uri.Scheme == "http" || uri.Scheme == "https") &&
+                        !(uri.Host == "127.0.0.1" && uri.Port == App.Port) && !(uri.Host == "localhost" && uri.Port == App.Port))
+                    {
+                        try { System.Diagnostics.Process.Start(uri.AbsoluteUri); } catch { }
+                    }
+                    else
+                    {
+                        App.ActivateMainWindow();
+                    }
                 };
                 core.DownloadStarting += delegate(object sender, CoreWebView2DownloadStartingEventArgs args)
                 {
@@ -195,7 +280,7 @@ namespace MoyuDesktop
                 };
                 core.ProcessFailed += delegate(object sender, CoreWebView2ProcessFailedEventArgs args)
                 {
-                    App.Log("webview process failed: " + args.ProcessFailedKind + " " + args.Reason);
+                    App.Log("webview process failed: " + args.ProcessFailedKind + " reason=" + args.Reason);
                 };
 
                 App.Log("webview ready, loading " + App.Url);
@@ -203,19 +288,24 @@ namespace MoyuDesktop
             }
             catch (Exception ex)
             {
-                App.Log("webview init failed: " + ex);
+                string runtime = App.GetRuntimeVersion();
+                string details = DesktopApp.DescribeError(ex);
+                App.Log("webview init failed: " + details + " runtime=" + (string.IsNullOrEmpty(runtime) ? "not detected" : runtime));
+                string reason = string.IsNullOrEmpty(runtime)
+                    ? "未检测到可用的 Microsoft Edge WebView2 Runtime。"
+                    : "WebView2 Runtime 已检测到（版本 " + runtime + "），但桌面界面初始化失败。";
+                string hint = string.IsNullOrEmpty(runtime)
+                    ? "请运行安装目录中的 MicrosoftEdgeWebView2Setup.exe，或从 Microsoft 官网安装 WebView2 Evergreen Runtime。"
+                    : "可能原因：安全软件阻止 WebView2 子进程、用户数据目录不可写、Runtime 损坏或系统资源暂时不足。\n请稍候重试；如仍失败，请查看日志并将日志内容提供给维护者。";
                 MessageBox.Show(
-                    "无法启动桌面界面。\n\n" + ex.Message + "\n\n请确认已安装 Microsoft Edge WebView2 Runtime。",
+                    "无法启动墨屿的桌面界面。\n\n" + reason + "\n\n" + details +
+                    "\n\n用户数据目录：" + Path.Combine(App.DataDir, "WebView2") +
+                    "\n日志：" + App.LogFile + "\n\n" + hint,
                     "墨屿启动失败",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 Close();
             }
-        }
-
-        protected override void OnFormClosing(FormClosingEventArgs e)
-        {
-            base.OnFormClosing(e);
         }
     }
 }

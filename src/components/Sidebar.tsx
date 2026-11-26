@@ -1,7 +1,5 @@
 import {
   ChevronRight,
-  Database as DatabaseIcon,
-  FilePlus2,
   HelpCircle,
   Moon,
   PanelLeftClose,
@@ -15,7 +13,6 @@ import { useAppStore } from "../state/store";
 import { getChildren, sortPages } from "../lib/tree";
 import { resolveTheme } from "../data/settings";
 import { PageRow } from "./PageTreeItem";
-import { Menu, MenuItem } from "./ui/Menu";
 import { WorkspaceLogoDialog } from "./WorkspaceLogoDialog";
 import type { Page } from "../types/models";
 
@@ -28,18 +25,35 @@ function SectionHeader({
   open,
   count,
   onToggle,
+  onAdd,
+  addLabel,
 }: {
   title: string;
   open: boolean;
   count?: number;
   onToggle: () => void;
+  onAdd?: () => void;
+  addLabel?: string;
 }) {
   return (
-    <button type="button" className="sidebar-section-title sidebar-section-toggle" onClick={onToggle} aria-expanded={open}>
-      <ChevronRight size={13} className={open ? "section-chevron open" : "section-chevron"} />
-      <span className="section-title-text">{title}</span>
-      {typeof count === "number" && count > 0 ? <span className="section-count">{count}</span> : null}
-    </button>
+    <div className="sidebar-section-head">
+      <button type="button" className="sidebar-section-title sidebar-section-toggle" onClick={onToggle} aria-expanded={open}>
+        <ChevronRight size={13} className={open ? "section-chevron open" : "section-chevron"} />
+        <span className="section-title-text">{title}</span>
+        {typeof count === "number" && count > 0 ? <span className="section-count">{count}</span> : null}
+      </button>
+      {onAdd ? (
+        <button
+          type="button"
+          className="section-add"
+          title={addLabel ?? "新建页面"}
+          aria-label={addLabel ?? "新建页面"}
+          onClick={onAdd}
+        >
+          <Plus size={14} />
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -48,7 +62,6 @@ export function Sidebar() {
   const pages = useAppStore((state) => state.pages);
   const settings = useAppStore((state) => state.settings);
   const createPage = useAppStore((state) => state.createPage);
-  const createDatabasePage = useAppStore((state) => state.createDatabasePage);
   const openSearch = useAppStore((state) => state.openSearch);
   const openSettings = useAppStore((state) => state.openSettings);
   const setShortcutsOpen = useAppStore((state) => state.setShortcutsOpen);
@@ -84,6 +97,11 @@ export function Sidebar() {
     if (isNarrowScreen()) void updateSettings({ sidebarCollapsed: true });
   };
 
+  const createRootPage = () => {
+    void createPage(null);
+    afterCreate();
+  };
+
   return (
     <aside className={`sidebar${settings.sidebarCollapsed ? " collapsed" : ""}`}>
       <div className="sidebar-header">
@@ -100,7 +118,7 @@ export function Sidebar() {
           <span>{workspace?.name || "我的知识空间"}</span>
           <span className="workspace-sub">本地工作空间</span>
         </button>
-        <button type="button" className="icon-button sidebar-collapse" title="收起侧边栏 (Ctrl+\\)" onClick={toggleSidebar}>
+        <button type="button" className="icon-button sidebar-collapse" title="收起侧边栏 (Ctrl+\)" onClick={toggleSidebar}>
           <PanelLeftClose size={17} />
         </button>
       </div>
@@ -162,6 +180,8 @@ export function Sidebar() {
             open={sections.pages}
             count={roots.length}
             onToggle={() => toggleSection("pages")}
+            onAdd={createRootPage}
+            addLabel="新建页面"
           />
           {sections.pages ? (
             <div
@@ -183,14 +203,7 @@ export function Sidebar() {
               {roots.length === 0 ? (
                 <div className="sidebar-empty">
                   <p>还没有页面</p>
-                  <button
-                    type="button"
-                    className="button ghost small"
-                    onClick={() => {
-                      void createPage(null);
-                      afterCreate();
-                    }}
-                  >
+                  <button type="button" className="button ghost small" onClick={createRootPage}>
                     <Plus size={14} /> 新建第一个页面
                   </button>
                 </div>
@@ -212,39 +225,6 @@ export function Sidebar() {
       </div>
 
       <div className="sidebar-footer">
-        <Menu
-          align="start"
-          trigger={({ toggle }) => (
-            <button type="button" className="sidebar-footer-button" onClick={toggle} title="新建页面或数据库">
-              <Plus size={16} />
-              <span>新建</span>
-            </button>
-          )}
-        >
-          {(close) => (
-            <>
-              <MenuItem
-                icon={<FilePlus2 size={15} />}
-                label="新建页面"
-                shortcut="Ctrl N"
-                onClick={() => {
-                  close();
-                  void createPage(null);
-                  afterCreate();
-                }}
-              />
-              <MenuItem
-                icon={<DatabaseIcon size={15} />}
-                label="新建数据库"
-                onClick={() => {
-                  close();
-                  void createDatabasePage(null);
-                  afterCreate();
-                }}
-              />
-            </>
-          )}
-        </Menu>
         <button type="button" className="sidebar-footer-button" onClick={openSettings} title="设置">
           <SettingsIcon size={16} />
           <span>设置</span>

@@ -10,7 +10,7 @@
     "start": "node scripts/start.mjs",
     "test": "node scripts/test-store.mjs && node scripts/test-repo-server.mjs",
     "typecheck": "tsc -p tsconfig.build.json --noEmit",
-    "test:ui": "node scripts/ui-redesign-test.mjs",
+    "test:ui": "node scripts/ui-fix-test.mjs",
     "test:api": "node scripts/test-api.mjs",
     "test:backup": "node scripts/test-backup-migration.mjs",
     "build:server": "node scripts/build-server.mjs && node scripts/build-server-bundle.mjs",

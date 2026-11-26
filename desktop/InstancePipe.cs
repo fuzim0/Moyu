@@ -32,7 +32,7 @@ namespace MoyuDesktop
                             server.WaitForConnection();
                             StreamReader reader = new StreamReader(server, Encoding.UTF8);
                             string command = reader.ReadToEnd();
-                            if (command.Trim() == "new-window") app.OpenWindow();
+                            if (command.Trim() == "activate") app.ActivateMainWindow();
                         }
                     }
                     catch (Exception ex)
@@ -46,23 +46,27 @@ namespace MoyuDesktop
             thread.Start();
         }
 
-        public static bool SignalNewWindow()
+        public static bool SignalActivate()
         {
-            try
+            for (int attempt = 0; attempt < 8; attempt++)
             {
-                using (NamedPipeClientStream client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out))
+                try
                 {
-                    client.Connect(1500);
-                    StreamWriter writer = new StreamWriter(client, Encoding.UTF8);
-                    writer.Write("new-window");
-                    writer.Flush();
-                    return true;
+                    using (NamedPipeClientStream client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out))
+                    {
+                        client.Connect(750);
+                        StreamWriter writer = new StreamWriter(client, Encoding.UTF8);
+                        writer.Write("activate");
+                        writer.Flush();
+                        return true;
+                    }
+                }
+                catch
+                {
+                    Thread.Sleep(350);
                 }
             }
-            catch
-            {
-                return false;
-            }
+            return false;
         }
     }
 }
