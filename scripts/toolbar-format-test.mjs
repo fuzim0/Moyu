@@ -3,11 +3,15 @@ import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--no-sandbox", "--disable-gpu"] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 880 } });
 await page.goto("http://127.0.0.1:4203/?e2e=1", { waitUntil: "networkidle" });
-await page.waitForSelector(".page-title-input");
+await page.waitForSelector(".sidebar");
 if (await page.locator(".welcome-modal").count()) {
   await page.getByRole("button", { name: "开始使用" }).click();
   await page.waitForSelector(".welcome-modal", { state: "detached" });
 }
+if (!(await page.locator(".page-tab").count())) {
+  await page.locator(".pages-section .section-add").click();
+}
+await page.waitForSelector(".page-title-input");
 await page.keyboard.press("Control+n");
 await page.waitForTimeout(400);
 await page.locator(".page-view:not(.is-hidden) .page-title-input").fill("工具栏功能回归");

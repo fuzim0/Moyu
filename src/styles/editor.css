@@ -534,11 +534,6 @@
 .bubble-toolbar.below {
   transform: translate(-50%, 0);
 }
-.bubble-row {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-}
 .bubble-button {
   width: 28px;
   height: 28px;
@@ -706,12 +701,6 @@
     overflow-x: auto;
   }
 }
-/* Vertical editor toolbar -------------------------------------------------- */
-.bubble-toolbar-vertical {
-  width: 232px;
-  padding: 5px;
-  gap: 1px;
-}
 .bubble-block-trigger {
   display: flex;
   align-items: center;
@@ -753,29 +742,6 @@
 .bubble-block-arrow {
   color: var(--faint);
   flex: 0 0 auto;
-}
-.bubble-separator {
-  height: 1px;
-  background: var(--border-subtle);
-  margin: 3px 4px;
-}
-.bubble-toolbar-vertical .bubble-row {
-  padding: 1px 2px;
-}
-.bubble-toolbar-vertical .bubble-button {
-  width: 32px;
-  height: 29px;
-}
-.bubble-toolbar-vertical .bubble-popover {
-  flex-wrap: wrap;
-  padding: 7px 3px 2px;
-}
-.bubble-toolbar-vertical .link-editor {
-  flex-wrap: nowrap;
-}
-.bubble-toolbar-vertical .link-editor .input {
-  min-width: 0;
-  flex: 1;
 }
 .block-type-menu {
   position: absolute;
@@ -856,9 +822,6 @@
   flex: 0 0 auto;
 }
 @media (max-width: 720px) {
-  .bubble-toolbar-vertical {
-    width: 214px;
-  }
   .block-type-menu {
     width: min(286px, calc(100vw - 22px));
   }

@@ -5,39 +5,27 @@ import { Modal } from "./ui/Modal";
 export function WelcomeDialog() {
   const open = useAppStore((state) => state.welcomeOpen);
   const dismiss = useAppStore((state) => state.dismissWelcome);
-  const pages = useAppStore((state) => state.pages);
-  const openPage = useAppStore((state) => state.openPage);
-
-  const start = async (openGuide = false) => {
+  const start = async () => {
     await dismiss();
-    if (openGuide) {
-      const guide = pages.find((page) => page.title === "快速上手");
-      if (guide) await openPage(guide.id);
-    }
   };
 
   return (
     <Modal
       open={open}
-      onClose={() => void start(false)}
+      onClose={() => void start()}
       width={560}
       hideClose
       className="welcome-modal"
       footer={
-        <>
-          <button type="button" className="button ghost" onClick={() => void start(true)}>
-            查看快速上手
-          </button>
-          <button type="button" className="button primary" onClick={() => void start(false)} autoFocus>
-            开始使用
-          </button>
-        </>
+        <button type="button" className="button primary" onClick={() => void start()} autoFocus>
+          开始使用
+        </button>
       }
     >
       <div className="welcome-hero">
         <div className="welcome-mark">墨</div>
         <div>
-          <h2>欢迎来到墨屿</h2>
+          <h2>开始使用墨屿</h2>
           <p>一个不需要账号、不依赖云端的个人知识工作空间。</p>
         </div>
       </div>

@@ -538,7 +538,7 @@ export function SettingsDialog() {
           {tab === "shortcuts" ? (
             <section className="settings-section">
               <h3>快捷键</h3>
-              <p className="settings-hint">以下快捷键在当前桌面应用中实际生效。macOS 上把 Ctrl 替换为 ⌘。</p>
+              <p className="settings-hint">以下快捷键在当前桌面应用中实际生效。</p>
               <div className="shortcut-groups settings-shortcuts">
                 {SHORTCUT_GROUPS.map((group) => (
                   <section key={group.title} className="shortcut-group">
@@ -547,7 +547,7 @@ export function SettingsDialog() {
                       {group.items.map(([keys, label]) => (
                         <li key={keys}>
                           <span>{label}</span>
-                          <span className="shortcut-keys">{keys.replace(/\s*\/\s*⌘/g, "")}</span>
+                          <span className="shortcut-keys">{keys}</span>
                         </li>
                       ))}
                     </ul>

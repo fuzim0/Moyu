@@ -1106,19 +1106,6 @@ body.resizing-sidebar * {
 .page-title-input::placeholder {
   color: var(--faint);
 }
-.page-description-input {
-  width: 100%;
-  border: none;
-  background: transparent;
-  outline: none;
-  font-size: 14px;
-  color: var(--muted);
-  padding: 0;
-  height: 26px;
-}
-.page-description-input::placeholder {
-  color: var(--faint);
-}
 .page-body {
   width: 100%;
   max-width: calc(var(--content-width) + 96px);

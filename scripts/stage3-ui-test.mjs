@@ -9,6 +9,18 @@ page.on("pageerror", (e) => { errors.push(e.message); console.error("PAGEERROR",
 page.on("console", (m) => { if (m.type() === "error") { errors.push(m.text()); console.error("CONSOLE", m.text()); } });
 const titleOf = async () => page.locator(".page-tab.active .page-tab-title").innerText();
 
+const fixture = async (title) => {
+  const response = await fetch(BASE + "/api/pages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-moyu-client": "stage3" },
+    body: JSON.stringify({ title, kind: "doc" }),
+  });
+  assert.equal(response.ok, true, "fixture page creation failed");
+  return response.json();
+};
+const pageA = await fixture("测试页面 A");
+const pageB = await fixture("测试页面 B");
+
 await page.goto(BASE + "/?e2e=1", { waitUntil: "networkidle" });
 await page.waitForSelector(".sidebar");
 if (await page.locator(".welcome-modal").count()) {
@@ -21,13 +33,12 @@ await page.waitForTimeout(500);
 assert.equal(await page.locator(".page-meta").count(), 0, "page meta row should be removed");
 assert.equal(await page.locator(".page-tab").count(), 1);
 assert.ok((await page.locator(".pages-section").innerText()).includes("我的"), "pages section must be named 我的");
-for (const seed of ["欢迎来到墨屿", "阅读笔记", "小说创作", "任务清单", "灵感收集"]) {
-  assert.ok(!(await page.locator(".pages-section").innerText()).includes(seed), "seed root must be absent from 我的: " + seed);
-}
+assert.ok((await page.locator(".pages-section").innerText()).includes("测试页面 A"));
 const initialTabBox = await page.locator(".page-tab").first().boundingBox();
 const initialPlusBox = await page.locator(".page-tab-new").boundingBox();
 assert.ok(initialTabBox && initialPlusBox && initialPlusBox.x >= initialTabBox.x + initialTabBox.width - 1, "new-tab + must follow the last tab");
 const firstTitle = await titleOf();
+assert.equal(firstTitle, "测试页面 A");
 const searchOpen = async (term) => {
   await page.keyboard.press("Control+K");
   await page.waitForSelector(".search-dialog-input");
@@ -36,13 +47,13 @@ const searchOpen = async (term) => {
   await page.locator(".search-result").filter({ hasText: term }).first().click();
   await page.waitForTimeout(500);
 };
-await searchOpen("阅读笔记");
+await searchOpen("测试页面 B");
 const otherTitle = await titleOf();
-assert.equal(otherTitle, "阅读笔记");
+assert.equal(otherTitle, "测试页面 B");
 assert.equal(await page.locator(".page-tab").count(), 1, "search navigation must not create a tab");
-await searchOpen("小说创作");
+await searchOpen("测试页面 A");
 const thirdTitle = await titleOf();
-assert.equal(thirdTitle, "小说创作");
+assert.equal(thirdTitle, "测试页面 A");
 assert.equal(await page.locator(".page-tab").count(), 1, "search navigation must replace current tab");
 
 // Plus opens page picker and creates a tab.

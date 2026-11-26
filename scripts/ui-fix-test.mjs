@@ -13,6 +13,10 @@ if (await page.locator(".welcome-modal").count()) {
   await page.getByRole("button", { name: "开始使用" }).click();
   await page.waitForSelector(".welcome-modal", { state: "detached" });
 }
+if (!(await page.locator(".page-tab").count())) {
+  await page.locator(".pages-section .section-add").click();
+  await page.waitForSelector(".page-title-input", { timeout: 10000 });
+}
 
 // Bottom +新建 is gone; database creation UI is gone.
 assert.equal(await page.getByRole("button", { name: /新建数据库/ }).count(), 0);

@@ -12,12 +12,8 @@ const repo = await import("../server/repo-bundle.mjs");
 const { workspace, firstRun } = await repo.ensureWorkspace();
 assert.equal(firstRun, true);
 const pages = await repo.listActivePages(workspace.id);
-assert.ok(pages.length >= 8, "seed pages " + pages.length);
-const welcome = pages.find((p) => p.title === "欢迎来到墨屿");
-assert.ok(welcome);
-const content = await repo.getPageContent(welcome.id);
-assert.ok(content.text.includes("欢迎"), "seed content");
-assert.equal(content.version, 1);
+assert.equal(pages.length, 0, "a new workspace must be empty");
+assert.equal(workspace.name, "我的知识空间");
 
 const page = await repo.createPage({ workspaceId: workspace.id, title: "冲突测试" });
 let current = await repo.getPageContent(page.id);

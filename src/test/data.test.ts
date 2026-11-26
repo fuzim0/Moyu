@@ -78,22 +78,15 @@ async function freshWorkspace() {
 
 console.log("\nData layer tests");
 
-await test("seed creates a usable workspace exactly once", async () => {
+await test("seed creates an empty workspace exactly once", async () => {
   const workspace = await freshWorkspace();
   const pages = await listActivePages(workspace.id);
-  assert(pages.length >= 8, "expected seeded pages, got " + pages.length);
-  const welcome = pages.find((page) => page.title === "欢迎来到墨屿");
-  assert(welcome, "welcome page missing");
-  const firstCount = pages.length;
+  assert.equal(pages.length, 0, "expected an empty workspace, got " + pages.length);
   const again = await ensureWorkspace();
-  assert(again.workspace.id === workspace.id, "workspace id changed");
-  assert((await listActivePages(workspace.id)).length === firstCount, "seed ran twice");
+  assert.equal(again.workspace.id, workspace.id, "workspace id changed");
+  assert.equal((await listActivePages(workspace.id)).length, 0, "seed ran twice");
   const settings = await loadSettings();
-  assert(settings.lastPageId === welcome.id, "welcome page should be the last opened page");
-  const dbPage = pages.find((page) => page.kind === "database");
-  assert(dbPage, "seeded database page missing");
-  const database = await getDatabaseByPage(dbPage.id);
-  assert(database && (await listRecords(database.id)).length >= 4, "seeded database records missing");
+  assert.equal(settings.lastPageId, null, "empty workspace should not open a page");
 });
 
 await test("page creation, nesting and safe moves", async () => {
