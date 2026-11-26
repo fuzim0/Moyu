@@ -8,3 +8,13 @@ dist/
 .chrome-profile/
 *.log
 backups/
+# Desktop build artifacts and local toolchain downloads
+build/
+webview2sdk/
+webview2sdk-stable/
+MicrosoftEdgeWebView2Setup.exe
+webview2-profile*/
+tmp-electron*/
+.tmp-*/
+desktop-shell.png
+ui-redesign.png

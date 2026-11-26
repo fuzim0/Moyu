@@ -13,7 +13,8 @@ import { SaveIndicator } from "../components/SaveIndicator";
 import { pickFile } from "../lib/files";
 import { countWords, headingOutline } from "../lib/json";
 import { saveAttachment } from "../data/attachments";
-import { discardDraft, flushPage, readDraft, scheduleSave, type Draft } from "../data/saveManager";
+import { acceptRemoteContent, discardDraft, flushPage, forceSavePage, readDraft, scheduleSave, setContentVersion, type Draft } from "../data/saveManager";
+import { createPage, getPageContent, savePageContent } from "../data/pages";
 import { useAppStore } from "../state/store";
 
 interface PageEditorProps {
@@ -33,6 +34,9 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
   const showWordCount = useAppStore((state) => state.settings.showWordCount);
   const pushToast = useAppStore((state) => state.pushToast);
   const saveState = useAppStore((state) => state.saveState);
+  const conflict = useAppStore((state) => state.conflicts[page.id] ?? null);
+  const setConflict = useAppStore((state) => state.setConflict);
+  const openPage = useAppStore((state) => state.openPage);
 
   const editorRef = useRef<Editor | null>(null);
   const actionsRef = useRef<SlashActions | null>(null);
@@ -40,6 +44,7 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
   const [stats, setStats] = useState(() => countWords(initialContent.text ?? ""));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pageLinkRequest, setPageLinkRequest] = useState<PageLinkRequest | null>(null);
+  const contentStamp = useRef(initialContent.updatedAt);
 
   const publishOutline = useCallback(
     (doc: JSONContent) => {
@@ -250,6 +255,7 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
     onCreate: ({ editor: created }) => {
       editorRef.current = created;
       onEditorReady?.(created);
+      setContentVersion(page.id, initialContent.version);
       setStats(countWords(created.getText()));
       publishOutline(created.getJSON());
     },
@@ -267,6 +273,17 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
       onEditorReady?.(null);
     };
   }, [editor, onEditorReady]);
+
+  useEffect(() => {
+    if (!editor) return;
+    if (initialContent.updatedAt > contentStamp.current) {
+      contentStamp.current = initialContent.updatedAt;
+      editor.commands.setContent(initialContent.doc, { emitUpdate: false });
+      setContentVersion(page.id, initialContent.version);
+      setStats(countWords(initialContent.text || editor.getText()));
+      publishOutline(initialContent.doc);
+    }
+  }, [editor, initialContent, page.id, publishOutline]);
 
   useEffect(() => {
     if (!editor) return;
@@ -324,6 +341,53 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
     pushToast("info", "已丢弃未保存的草稿");
   };
 
+  const loadLatestVersion = () => {
+    if (!editor || !conflict) return;
+    acceptRemoteContent(page.id, conflict);
+    contentStamp.current = conflict.updatedAt;
+    editor.commands.setContent(conflict.doc, { emitUpdate: false });
+    setStats(countWords(conflict.text || editor.getText()));
+    publishOutline(conflict.doc);
+    setConflict(page.id, null);
+    setDraft(null);
+    pushToast("info", "已载入另一个窗口的最新版本");
+  };
+
+  const keepMyVersion = async () => {
+    if (!editor) return;
+    try {
+      await forceSavePage(page.id, editor.getJSON(), editor.getText());
+      setConflict(page.id, null);
+      setDraft(null);
+      pushToast("success", "已用当前内容覆盖保存");
+    } catch (error) {
+      console.error("强制保存失败", error);
+      pushToast("error", "保存失败，请重试");
+    }
+  };
+
+  const saveConflictCopy = async () => {
+    if (!editor || !conflict) return;
+    try {
+      const copy = await createPage({
+        parentId: page.parentId,
+        title: (page.title || "无标题") + "（冲突副本）",
+      });
+      const copyContent = await getPageContent(copy.id);
+      await savePageContent(copy.id, editor.getJSON(), editor.getText(), copyContent.version);
+      acceptRemoteContent(page.id, conflict);
+      contentStamp.current = conflict.updatedAt;
+      editor.commands.setContent(conflict.doc, { emitUpdate: false });
+      setConflict(page.id, null);
+      setDraft(null);
+      pushToast("success", "已将本地版本另存为新页面");
+      await openPage(copy.id);
+    } catch (error) {
+      console.error("另存冲突副本失败", error);
+      pushToast("error", "另存副本失败，请重试");
+    }
+  };
+
   const pageLinkPicker = (
     <PagePicker
       open={Boolean(pageLinkRequest)}
@@ -356,6 +420,24 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
 
   return (
     <div className="editor-shell" data-page-id={page.id}>
+      {conflict ? (
+        <div className="draft-banner conflict">
+          <AlertTriangle size={16} />
+          <div className="draft-text">
+            <strong>该页面已在另一个窗口更新</strong>
+            <span>你的当前编辑尚未保存。请选择保留哪个版本，避免覆盖彼此的内容。</span>
+          </div>
+          <button type="button" className="button primary small" onClick={() => void keepMyVersion()}>
+            保留我的
+          </button>
+          <button type="button" className="button ghost small" onClick={loadLatestVersion}>
+            载入最新
+          </button>
+          <button type="button" className="button ghost small" onClick={() => void saveConflictCopy()}>
+            另存副本
+          </button>
+        </div>
+      ) : null}
       {draft ? (
         <div className="draft-banner">
           <History size={16} />
@@ -371,7 +453,7 @@ export function PageEditor({ page, initialContent, onEditorReady, onOutline }: P
           </button>
         </div>
       ) : null}
-      {saveState.status === "error" ? (
+      {saveState.status === "error" && !conflict ? (
         <div className="draft-banner error">
           <AlertTriangle size={16} />
           <div className="draft-text">

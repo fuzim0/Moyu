@@ -1,0 +1,35 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".build-server",
+    "rootDir": "src",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "declaration": false,
+    "sourceMap": false,
+    "types": [
+      "node"
+    ],
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false
+  },
+  "include": [
+    "src/server/repo/**/*.ts",
+    "src/lib/**/*.ts",
+    "src/types/**/*.ts"
+  ],
+  "exclude": [
+    "src/data/**",
+    "src/components/**",
+    "src/editor/**",
+    "src/features/**",
+    "src/state/**",
+    "src/test/**",
+    "src/App.tsx",
+    "src/main.tsx",
+    "src/lib/pageExport.ts"
+  ]
+}

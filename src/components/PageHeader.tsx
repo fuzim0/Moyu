@@ -47,16 +47,13 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
   const setRightPanel = useAppStore((state) => state.setRightPanel);
 
   const [title, setTitle] = useState(page.title);
-  const [description, setDescription] = useState(page.description);
   const [moveOpen, setMoveOpen] = useState(false);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const titleTimer = useRef<number | null>(null);
-  const descriptionTimer = useRef<number | null>(null);
 
   useEffect(() => {
     setTitle(page.title);
-    setDescription(page.description);
-  }, [page.id, page.title, page.description]);
+  }, [page.id, page.title]);
 
   useEffect(() => {
     const el = titleRef.current;
@@ -80,13 +77,6 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
     titleTimer.current = window.setTimeout(() => {
       if (value !== page.title) void patchPage(page.id, { title: value });
     }, 280);
-  };
-
-  const commitDescription = (value: string) => {
-    if (descriptionTimer.current) window.clearTimeout(descriptionTimer.current);
-    descriptionTimer.current = window.setTimeout(() => {
-      if (value !== page.description) void patchPage(page.id, { description: value });
-    }, 350);
   };
 
   const breadcrumbs = getBreadcrumbs(pages, page.id);
@@ -265,19 +255,6 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle }: P
           onBlur={(event) => {
             if (titleTimer.current) window.clearTimeout(titleTimer.current);
             if (event.currentTarget.value !== page.title) void patchPage(page.id, { title: event.currentTarget.value });
-          }}
-        />
-        <input
-          className="page-description-input"
-          value={description}
-          placeholder={page.kind === "database" ? "添加数据库说明…" : "添加一段页面描述…"}
-          onChange={(event) => {
-            setDescription(event.target.value);
-            commitDescription(event.target.value);
-          }}
-          onBlur={(event) => {
-            if (descriptionTimer.current) window.clearTimeout(descriptionTimer.current);
-            if (event.currentTarget.value !== page.description) void patchPage(page.id, { description: event.currentTarget.value });
           }}
         />
         <div className="page-meta">

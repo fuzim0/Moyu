@@ -36,6 +36,8 @@ import {
   updateField,
 } from "../../data/databases";
 import { getPage } from "../../data/pages";
+import { subscribeSync } from "../../data/syncHub";
+import { eventTouches } from "../../data/http";
 import { Menu, MenuItem } from "../../components/ui/Menu";
 import { TableView } from "./TableView";
 import { KanbanView } from "./KanbanView";
@@ -72,6 +74,7 @@ export function DatabasePage({ page }: DatabasePageProps) {
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
   const [focusRecordId, setFocusRecordId] = useState<string | null>(null);
   const [fieldDialog, setFieldDialog] = useState<FieldDialogState>(null);
+  const [remoteStale, setRemoteStale] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -117,6 +120,25 @@ export function DatabasePage({ page }: DatabasePageProps) {
       setSelectedRecordId(null);
     }
   }, [records, selectedRecordId]);
+
+  useEffect(() => {
+    if (!database) return;
+    return subscribeSync((event) => {
+      const databaseChanged = eventTouches(event, "databases", database.id);
+      const recordsChanged = event.tables.some((change) => change.table === "records");
+      if (!databaseChanged && !recordsChanged) return;
+      const editing =
+        Boolean(selectedRecordId) ||
+        Boolean(fieldDialog) ||
+        Boolean(document.activeElement && document.activeElement.closest(".database-view"));
+      if (editing) {
+        setRemoteStale(true);
+        return;
+      }
+      setRemoteStale(false);
+      void load();
+    });
+  }, [database?.id, selectedRecordId, fieldDialog, load]);
 
   const patchView = (patch: Partial<DatabaseViewState>) => setViewState((current) => ({ ...current, ...patch }));
 
@@ -383,6 +405,21 @@ export function DatabasePage({ page }: DatabasePageProps) {
         </div>
       </div>
 
+      {remoteStale ? (
+        <div className="db-sync-banner">
+          <span>另一个窗口更新了这个数据库。</span>
+          <button
+            type="button"
+            className="button small"
+            onClick={() => {
+              setRemoteStale(false);
+              void load();
+            }}
+          >
+            重新加载
+          </button>
+        </div>
+      ) : null}
       <div className="db-surface">
         {viewState.view === "table" ? (
           <TableView

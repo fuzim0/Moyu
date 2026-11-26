@@ -2,16 +2,21 @@ import type { Editor } from "@tiptap/core";
 import { FileWarning } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppStore } from "../state/store";
-import { getPageContent } from "../data/pages";
+import { createPage, getPageContent, savePageContent } from "../data/pages";
 import type { PageContent } from "../types/models";
 import { PageHeader } from "./PageHeader";
 import { PageEditor } from "../editor/PageEditor";
+import { acceptRemoteContent, hasPendingForPage, setContentVersion } from "../data/saveManager";
+import { eventTouches } from "../data/http";
+import { subscribeSync } from "../data/syncHub";
 import { RightPanel, type OutlineItem } from "./RightPanel";
 import { DatabasePage } from "../features/database/DatabasePage";
 
 export function PageView({ pageId }: { pageId: string }) {
   const page = useAppStore((state) => state.pages.find((item) => item.id === pageId));
   const rightPanel = useAppStore((state) => state.settings.rightPanel);
+  const setConflict = useAppStore((state) => state.setConflict);
+  const pushToast = useAppStore((state) => state.pushToast);
   const [content, setContent] = useState<PageContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -37,6 +42,8 @@ export function PageView({ pageId }: { pageId: string }) {
       .then((loaded) => {
         if (cancelled) return;
         setContent(loaded);
+        setContentVersion(page.id, loaded.version);
+        setConflict(page.id, null);
         setLoading(false);
       })
       .catch((error) => {
@@ -54,6 +61,26 @@ export function PageView({ pageId }: { pageId: string }) {
     if (!page) return;
     document.title = `${page.title || "无标题"} · 墨屿`;
   }, [page?.title]);
+
+  useEffect(() => {
+    if (!page || page.kind !== "doc") return;
+    return subscribeSync((event) => {
+      if (!eventTouches(event, "contents", page.id)) return;
+      if (hasPendingForPage(page.id)) {
+        void getPageContent(page.id).then((latest) => {
+          setConflict(page.id, latest);
+          pushToast("warning", "该页面已在另一个窗口更新，请选择保留哪个版本");
+        }).catch((error) => console.error("读取冲突版本失败", error));
+        return;
+      }
+      void getPageContent(page.id).then((latest) => {
+        setContent(latest);
+        setContentVersion(page.id, latest.version);
+        setConflict(page.id, null);
+        pushToast("info", "已同步另一个窗口的修改");
+      }).catch((error) => console.error("同步页面内容失败", error));
+    });
+  }, [page?.id, page?.kind, setConflict, pushToast]);
 
   const handleEditorReady = useCallback((editor: Editor | null) => {
     editorRef.current = editor;
@@ -115,6 +142,7 @@ export function PageView({ pageId }: { pageId: string }) {
                     setLoadError(null);
                     void getPageContent(page.id).then((loaded) => {
                       setContent(loaded);
+                      setContentVersion(page.id, loaded.version);
                       setLoading(false);
                     });
                   }}

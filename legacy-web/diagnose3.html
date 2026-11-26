@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>diagnose3</title></head><body><div id="root"></div>
+<script>
+window.__errs = [];
+window.addEventListener('error', function (e) { window.__errs.push(String(e.message) + ' @ ' + e.filename + ':' + e.lineno); });
+var R = { ua: navigator.userAgent };
+try {
+  var x = new XMLHttpRequest();
+  x.open('GET', './assets/app.js?v=3', false);
+  x.send();
+  R.status = x.status;
+  R.len = x.responseText.length;
+  try { new Function(x.responseText); R.fnParse = 'ok'; } catch (e) { R.fnParse = 'ERR ' + e.message; }
+  var s = document.createElement('script');
+  s.textContent = x.responseText;
+  document.head.appendChild(s);
+  R.scriptInjected = 'ok';
+} catch (e) { R.xhr = 'ERR ' + e.message; }
+setTimeout(function () {
+  R.errs = window.__errs;
+  R.sidebar = !!document.querySelector('.sidebar');
+  R.body = document.body.innerHTML.slice(0, 300);
+  window.__result = R;
+}, 2500);
+</script>
+</body></html>

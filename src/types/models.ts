@@ -7,6 +7,8 @@ export interface Workspace {
   id: string;
   name: string;
   icon: string;
+  /** Optional custom workspace avatar stored as a local data URL. */
+  logo?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -34,6 +36,8 @@ export interface PageContent {
   doc: JSONContent;
   text: string;
   updatedAt: number;
+  /** Monotonic version used for multi-window conflict detection. */
+  version: number;
 }
 
 export type FieldType = "text" | "number" | "date" | "checkbox" | "select" | "multiSelect";
@@ -113,6 +117,12 @@ export interface LinkRecord {
 export type ThemeMode = "light" | "dark" | "system";
 export type FontFamily = "sans" | "serif";
 
+export interface SidebarSections {
+  favorites: boolean;
+  recents: boolean;
+  pages: boolean;
+}
+
 export interface AppSettings {
   theme: ThemeMode;
   fontFamily: FontFamily;
@@ -125,6 +135,15 @@ export interface AppSettings {
   lastPageId: string | null;
   sidebarCollapsed: boolean;
   rightPanel: "outline" | "backlinks" | null;
+  sidebarSections: SidebarSections;
+  /** Auto backup interval in minutes; 0 disables automatic backups. */
+  backupIntervalMinutes: number;
+  /** Absolute directory for automatic/manual disk backups. Empty means app default. */
+  backupDir: string;
+  /** Number of automatic backups to retain. */
+  backupRetention: number;
+  /** Last successful automatic backup timestamp. */
+  lastBackupAt: number | null;
 }
 
 export interface SearchHit {
@@ -147,4 +166,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastPageId: null,
   sidebarCollapsed: false,
   rightPanel: null,
+  sidebarSections: { favorites: true, recents: true, pages: true },
+  backupIntervalMinutes: 30,
+  backupDir: "",
+  backupRetention: 10,
+  lastBackupAt: null,
 };

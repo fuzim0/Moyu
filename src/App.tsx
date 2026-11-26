@@ -10,7 +10,7 @@ import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Toasts } from "./components/Toasts";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { connectSaveState, parseHashPageId, useAppStore } from "./state/store";
+import { connectConflicts, connectSaveState, parseHashPageId, startAppSync, useAppStore } from "./state/store";
 import { flushAll, hasPendingWrites } from "./data/saveManager";
 import { applyAppearance } from "./data/settings";
 
@@ -58,9 +58,15 @@ export default function App() {
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
 
   useEffect(() => {
-    const disconnect = connectSaveState();
+    const disconnectSave = connectSaveState();
+    const disconnectConflicts = connectConflicts();
+    const stopSync = startAppSync();
     void boot();
-    return disconnect;
+    return () => {
+      disconnectSave();
+      disconnectConflicts();
+      stopSync();
+    };
   }, [boot]);
 
   useEffect(() => {
@@ -75,6 +81,9 @@ export default function App() {
       } else if (key === "n" && !event.shiftKey) {
         event.preventDefault();
         void state.createPage(null);
+      } else if (key === "n" && event.shiftKey) {
+        event.preventDefault();
+        void state.openNewWindow();
       } else if (key === "s") {
         event.preventDefault();
         void flushAll().then(() => {

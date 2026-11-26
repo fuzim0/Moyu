@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>diagnose</title></head><body><pre id="out">pending</pre>
+<script>
+var R = { ua: navigator.userAgent, ie: document.documentMode };
+try {
+  R.tpl = new Function("return 'a'+String.fromCharCode(96)+'b'+String.fromCharCode(36)+'{1+1}'+String.fromCharCode(96)")();
+} catch (e) { R.tpl = 'ERR ' + e.message; }
+try {
+  var x = new XMLHttpRequest();
+  x.open('GET', './assets/app.js', false);
+  x.send();
+  R.status = x.status;
+  R.len = x.responseText.length;
+  var lines = x.responseText.split('\n');
+  var line = lines[28125] || '';
+  R.line = line.slice(0, 80);
+  R.codes = [];
+  for (var i = 0; i < Math.min(24, line.length); i++) R.codes.push(line.charCodeAt(i));
+  try { new Function('formatDate', 'formatClock', line); R.lineParse = 'ok'; }
+  catch (e) { R.lineParse = 'ERR ' + e.message; }
+  try { new Function(x.responseText); R.fullParse = 'ok'; }
+  catch (e) { R.fullParse = 'ERR ' + e.message; }
+} catch (e) { R.xhr = 'ERR ' + e.message; }
+try { R.opt = (null && null.x) || 'ok'; } catch (e) { R.opt = 'ERR ' + e.message; }
+document.getElementById('out').textContent = JSON.stringify(R);
+window.__result = R;
+</script>
+</body></html>

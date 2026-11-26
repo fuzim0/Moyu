@@ -1,0 +1,13 @@
+import { chromium } from "playwright";
+const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--no-sandbox", "--disable-gpu"] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+const errors = [];
+page.on("pageerror", (error) => errors.push(error.message));
+page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
+await page.goto("http://127.0.0.1:4180/index.html", { waitUntil: "networkidle" });
+await page.waitForSelector(".sidebar", { timeout: 15000 });
+await page.screenshot({ path: "C:/AI/work/playwright-smoke.png" });
+console.log("TITLE", await page.title());
+console.log("SIDEBAR", await page.locator(".sidebar").count());
+console.log("ERRORS", errors);
+await browser.close();

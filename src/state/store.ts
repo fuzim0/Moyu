@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import type { AppSettings, Page, SearchHit, Workspace } from "../types/models";
+import { DEFAULT_SETTINGS, type AppSettings, type Page, type PageContent, type SearchHit, type Workspace } from "../types/models";
 import { applyAppearance, loadSettings, saveSettings } from "../data/settings";
-import { ensureWorkspace, getMeta, setMeta, updateWorkspace } from "../data/workspace";
+import { ensureWorkspace, getMeta, getWorkspace, resetWorkspaceLogo, setMeta, setWorkspaceLogo, updateWorkspace } from "../data/workspace";
 import {
   createPage as createPageRecord,
   deletePagePermanently,
@@ -16,11 +16,14 @@ import {
   trashPage as trashPageRecord,
   updatePage,
 } from "../data/pages";
-import { createDatabase, getDatabaseByPage, updateDatabase } from "../data/databases";
-import { flushAll, subscribeSaveState, type SaveState } from "../data/saveManager";
+
+import { flushAll, subscribeConflicts, subscribeSaveState, type SaveState } from "../data/saveManager";
+import type { DataChangeEvent } from "../data/http";
+import { subscribeSync } from "../data/syncHub";
 import { getAncestorIds, getDescendantIds } from "../lib/tree";
 import { createId } from "../lib/id";
 import { now } from "../lib/time";
+import { openNewWindow as openNewDesktopWindow } from "../lib/desktop";
 
 const EXPANDED_KEY = "moyu:expanded";
 
@@ -94,6 +97,9 @@ export interface AppState {
   settingsOpen: boolean;
   shortcutsOpen: boolean;
   saveState: SaveState;
+  conflicts: Record<string, PageContent>;
+  syncRevision: number;
+  lastSyncAt: number | null;
   toasts: ToastItem[];
   confirmRequest: ConfirmRequest | null;
   searchHits: SearchHit[];
@@ -115,6 +121,10 @@ export interface AppState {
   toggleExpanded: (pageId: string) => void;
   expandPages: (pageIds: string[]) => void;
   setSaveState: (state: SaveState) => void;
+  setConflict: (pageId: string, latest: PageContent | null) => void;
+  setSyncState: (revision: number) => void;
+  openNewWindow: () => Promise<void>;
+  updateWorkspaceLogo: (dataUrl: string | null) => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   toggleSidebar: () => void;
   setRightPanel: (panel: AppSettings["rightPanel"]) => Promise<void>;
@@ -141,15 +151,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   workspace: null,
   pages: [],
   settings: {
-    theme: "system",
-    fontFamily: "sans",
-    fontSize: 16,
-    contentWidth: 760,
-    showWordCount: true,
-    spellcheck: true,
-    lastPageId: null,
-    sidebarCollapsed: false,
-    rightPanel: null,
+    ...DEFAULT_SETTINGS,
+    sidebarSections: { ...DEFAULT_SETTINGS.sidebarSections },
   },
   currentPageId: null,
   expanded: new Set(loadExpanded()),
@@ -158,6 +161,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
   settingsOpen: false,
   shortcutsOpen: false,
   saveState: { status: "saved" },
+  conflicts: {},
+  syncRevision: 0,
+  lastSyncAt: null,
   toasts: [],
   confirmRequest: null,
   searchHits: [],
@@ -264,9 +270,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
         title: options.title ?? "",
         kind,
       });
-      if (kind === "database") {
-        await createDatabase(page.id, page.title || "新建数据库");
-      }
       const expanded = new Set(get().expanded);
       if (parentId) expanded.add(parentId);
       persistExpanded(expanded);
@@ -294,11 +297,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
     });
     try {
       await updatePage(pageId, patch);
-      const page = get().pages.find((item) => item.id === pageId);
-      if (page?.kind === "database" && patch.title !== undefined) {
-        const database = await getDatabaseByPage(pageId);
-        if (database && database.name !== patch.title) await updateDatabase(database.id, { name: patch.title });
-      }
     } catch (error) {
       console.error("更新页面失败", error);
       set({ pages: previous });
@@ -423,8 +421,41 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   setSaveState: (saveState) => set({ saveState }),
 
+  setConflict: (pageId, latest) =>
+    set((state) => {
+      const conflicts = { ...state.conflicts };
+      if (latest) conflicts[pageId] = latest;
+      else delete conflicts[pageId];
+      return { conflicts };
+    }),
+
+  setSyncState: (revision) => set({ syncRevision: revision, lastSyncAt: Date.now() }),
+
+  openNewWindow: async () => {
+    await openNewDesktopWindow();
+  },
+
+  updateWorkspaceLogo: async (dataUrl) => {
+    try {
+      const workspace = dataUrl ? await setWorkspaceLogo(dataUrl) : await resetWorkspaceLogo();
+      set({ workspace });
+      get().pushToast("success", dataUrl ? "知识空间头像已更新" : "已恢复默认图标");
+    } catch (error) {
+      console.error("更新工作空间头像失败", error);
+      get().pushToast("error", "更新知识空间头像失败");
+    }
+  },
+
   updateSettings: async (patch) => {
-    const next = { ...get().settings, ...patch };
+    const current = get().settings;
+    const next: AppSettings = {
+      ...current,
+      ...patch,
+      sidebarSections: {
+        ...current.sidebarSections,
+        ...((patch.sidebarSections as AppSettings["sidebarSections"]) || {}),
+      },
+    };
     applyAppearance(next);
     set({ settings: next });
     try {
@@ -506,6 +537,56 @@ export const useAppStore = create<AppState>()((set, get) => ({
 /** Wire save state into the store without importing the store in the save manager. */
 export function connectSaveState(): () => void {
   return subscribeSaveState((state) => useAppStore.getState().setSaveState(state));
+}
+
+export function connectConflicts(): () => void {
+  return subscribeConflicts((pageId, latest) => useAppStore.getState().setConflict(pageId, latest));
+}
+
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Start the multi-window SSE listener. Views subscribe separately for content edits. */
+export function startAppSync(): () => void {
+  const stop = subscribeSync((event: DataChangeEvent) => {
+    const state = useAppStore.getState();
+    state.setSyncState(event.revision);
+    const tables = new Set(event.tables.map((change) => change.table));
+    if (tables.has("settings")) {
+      void loadSettings().then((next) => {
+        applyAppearance(next);
+        useAppStore.setState({ settings: next });
+      });
+    }
+    if (tables.has("workspaces")) {
+      void getWorkspace().then((workspace) => {
+        if (workspace) useAppStore.setState({ workspace });
+      });
+    }
+    if (tables.has("pages") || tables.has("contents")) {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(async () => {
+        try {
+          const latest = useAppStore.getState();
+          await latest.refreshPages();
+          const after = useAppStore.getState();
+          if (after.currentPageId && !after.pages.some((page) => page.id === after.currentPageId)) {
+            const fallback = after.pages.find((page) => page.parentId === null) ?? after.pages[0];
+            if (fallback) await after.openPage(fallback.id);
+            else {
+              useAppStore.setState({ currentPageId: null });
+              if (typeof window !== "undefined") window.history.replaceState(null, "", "#/");
+            }
+          }
+        } catch (error) {
+          console.error("同步页面列表失败", error);
+        }
+      }, 140);
+    }
+  });
+  return () => {
+    stop();
+    if (refreshTimer) clearTimeout(refreshTimer);
+  };
 }
 
 /** Used by the global keyboard shortcut and the search dialog. */

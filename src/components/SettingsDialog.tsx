@@ -5,7 +5,11 @@ import {
   Download,
   FileArchive,
   HardDrive,
+  FolderOpen,
   Info,
+  Save,
+  ShieldCheck,
+  Clock,
   Keyboard,
   Monitor,
   Moon,
@@ -21,10 +25,12 @@ import { Modal } from "./ui/Modal";
 import { cleanupUnusedAttachments, getStorageUsage, type StorageUsage } from "../data/attachments";
 import { listTrashedPages } from "../data/pages";
 import { deletePagePermanently } from "../data/pages";
-import { buildBackupJson, buildBackupZip, buildMarkdownZip, importBackupFile } from "../data/backup";
+import { buildBackupJson, buildBackupZip, buildMarkdownZip, importBackupFile, listBackups, createBackup, restoreBackup, deleteBackup, getBackupConfig, type BackupEntry } from "../data/backup";
 import { resetToEmptyWorkspace } from "../data/workspace";
 import { importMarkdownFiles } from "../data/importMarkdown";
+import { applyAppearance, loadSettings } from "../data/settings";
 import { downloadBlob, dateStamp } from "../lib/files";
+import { chooseDirectory, openPath } from "../lib/desktop";
 import { formatDateTime, formatFileSize } from "../lib/time";
 import type { AppSettings, Page } from "../types/models";
 
@@ -56,6 +62,9 @@ export function SettingsDialog() {
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [usageError, setUsageError] = useState(false);
   const [trash, setTrash] = useState<Page[]>([]);
+  const [backups, setBackups] = useState<BackupEntry[]>([]);
+  const [backupRoot, setBackupRoot] = useState("");
+  const [backupDirDraft, setBackupDirDraft] = useState(settings.backupDir || "");
   const [busy, setBusy] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const markdownRef = useRef<HTMLInputElement>(null);
@@ -63,13 +72,20 @@ export function SettingsDialog() {
   const refreshData = async () => {
     if (!workspace) return;
     try {
-      const [nextUsage, nextTrash] = await Promise.all([
+      const [nextUsage, nextTrash, nextBackups, backupConfig] = await Promise.all([
         getStorageUsage(),
         listTrashedPages(workspace.id),
+        listBackups(),
+        getBackupConfig(),
       ]);
       setUsage(nextUsage);
       setUsageError(false);
       setTrash(nextTrash);
+      setBackups(nextBackups);
+      setBackupRoot(backupConfig.dir || "");
+      const latestSettings = await loadSettings();
+      applyAppearance(latestSettings);
+      useAppStore.setState({ settings: latestSettings });
     } catch (error) {
       console.error("读取存储信息失败", error);
       setUsageError(true);
@@ -79,6 +95,7 @@ export function SettingsDialog() {
   useEffect(() => {
     if (open) {
       setWorkspaceName(workspace?.name ?? "");
+      setBackupDirDraft(settings.backupDir || "");
       void refreshData();
     }
   }, [open, workspace?.name]);
@@ -166,6 +183,93 @@ export function SettingsDialog() {
       pushToast("error", "清理附件失败");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const backupKindLabel = (kind: string) => {
+    if (kind === "auto") return "自动";
+    if (kind === "safety") return "安全快照";
+    if (kind === "quit") return "退出";
+    if (kind === "import") return "导入前";
+    return "手动";
+  };
+
+  const handleBackupNow = async () => {
+    setBusy("backup");
+    try {
+      const entry = await createBackup("manual");
+      await refreshData();
+      pushToast("success", "备份已保存：" + entry.fileName);
+    } catch (error) {
+      console.error(error);
+      pushToast("error", error instanceof Error ? error.message : "备份失败");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleChooseBackupDir = async () => {
+    const dir = await chooseDirectory(settings.backupDir || backupRoot);
+    if (!dir) return;
+    setBackupDirDraft(dir);
+    await updateSettings({ backupDir: dir });
+    await refreshData();
+    pushToast("success", "自动备份位置已更新");
+  };
+
+  const handleApplyBackupDir = async () => {
+    await updateSettings({ backupDir: backupDirDraft.trim() });
+    await refreshData();
+    pushToast("success", "备份位置已保存");
+  };
+
+  const handleOpenBackupDir = async () => {
+    const dir = settings.backupDir || backupRoot;
+    if (!dir) {
+      pushToast("info", "请先选择一个备份文件夹");
+      return;
+    }
+    await openPath(dir);
+  };
+
+  const handleRestoreBackup = async (entry: BackupEntry) => {
+    const confirmed = await requestConfirm({
+      title: "从备份恢复？",
+      message:
+        "将使用「" +
+        entry.fileName +
+        "」恢复工作空间。恢复前墨屿会自动把当前数据另存为安全备份；恢复完成后应用会重新加载。",
+      confirmLabel: "恢复此备份",
+      danger: true,
+    });
+    if (!confirmed) return;
+    setBusy("restore");
+    try {
+      const result = await restoreBackup(entry.id);
+      pushToast("success", "恢复完成：" + result.result.pages + " 个页面；当前数据已另存为安全备份");
+      window.setTimeout(() => window.location.reload(), 900);
+    } catch (error) {
+      console.error(error);
+      pushToast("error", error instanceof Error ? error.message : "恢复备份失败");
+      setBusy(null);
+    }
+  };
+
+  const handleDeleteBackup = async (entry: BackupEntry) => {
+    const confirmed = await requestConfirm({
+      title: "删除这个备份文件？",
+      message: "将删除磁盘上的备份文件「" + entry.fileName + "」。此操作无法撤销。",
+      confirmLabel: "删除备份",
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      await deleteBackup(entry.id);
+      await refreshData();
+      pushToast("success", "备份已删除");
+    } catch (error) {
+      console.error(error);
+      pushToast("error", "删除备份失败");
     }
   };
 
@@ -443,17 +547,13 @@ export function SettingsDialog() {
                       <strong>
                         {usage?.estimatedUsage !== undefined ? formatFileSize(usage.estimatedUsage) : "本地数据库"}
                       </strong>
-                      <span>
-                        {usage?.estimatedQuota
-                          ? `浏览器配额约 ${formatFileSize(usage.estimatedQuota)}`
-                          : "IndexedDB · 仅存于本机"}
-                      </span>
+                      <span>SQLite · 本地应用数据目录</span>
                     </div>
                   </div>
                 </div>
                 {usageError ? <p className="settings-warning">无法读取浏览器存储配额，但数据仍保存在本地。</p> : null}
                 <p className="settings-hint">
-                  墨屿使用浏览器 IndexedDB 保存页面、数据库和附件，不使用云端。清除浏览器站点数据会删除这些内容，请定期导出备份。
+                  墨屿使用本地 SQLite 数据库和文件目录保存页面、数据库与附件，不使用云端。数据目录与程序安装目录分离，卸载或更新程序不会删除它。
                 </p>
                 <button
                   type="button"
@@ -465,7 +565,122 @@ export function SettingsDialog() {
                 </button>
               </section>
               <section className="settings-section">
-                <h3>备份与迁移</h3>
+                <h3>自动磁盘备份</h3>
+                <p className="settings-hint">
+                  备份会写入你选择的本地文件夹，包含 SQLite 快照、页面、数据库、设置和附件，并附带 SHA-256 校验。备份在后台生成，不影响编辑。
+                </p>
+                <div className="backup-config">
+                  <div className="backup-dir-row">
+                    <div className="backup-dir-input">
+                      <span className="settings-label">备份位置</span>
+                      <input
+                        className="input small"
+                        value={backupDirDraft}
+                        placeholder={backupRoot || "默认位置：应用数据目录/backups"}
+                        onChange={(event) => setBackupDirDraft(event.target.value)}
+                        onBlur={() => void handleApplyBackupDir()}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void handleApplyBackupDir();
+                          }
+                        }}
+                      />
+                    </div>
+                    <button type="button" className="button small" onClick={() => void handleChooseBackupDir()}>
+                      <FolderOpen size={14} /> 选择文件夹
+                    </button>
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      onClick={() => void handleOpenBackupDir()}
+                      disabled={!settings.backupDir && !backupRoot}
+                    >
+                      打开
+                    </button>
+                  </div>
+                  <div className="backup-config-grid">
+                    <label className="backup-config-item">
+                      <span>自动备份间隔</span>
+                      <select
+                        className="input small"
+                        value={settings.backupIntervalMinutes}
+                        onChange={(event) => set({ backupIntervalMinutes: Number(event.target.value) })}
+                      >
+                        <option value={0}>关闭自动备份</option>
+                        <option value={15}>每 15 分钟</option>
+                        <option value={30}>每 30 分钟</option>
+                        <option value={60}>每小时</option>
+                        <option value={180}>每 3 小时</option>
+                        <option value={360}>每 6 小时</option>
+                      </select>
+                    </label>
+                    <label className="backup-config-item">
+                      <span>保留自动备份数量</span>
+                      <select
+                        className="input small"
+                        value={settings.backupRetention}
+                        onChange={(event) => set({ backupRetention: Number(event.target.value) })}
+                      >
+                        <option value={3}>3 份</option>
+                        <option value={5}>5 份</option>
+                        <option value={10}>10 份</option>
+                        <option value={20}>20 份</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="backup-actions">
+                    <button type="button" className="button small" onClick={() => void handleBackupNow()} disabled={busy !== null}>
+                      <Save size={14} /> {busy === "backup" ? "正在备份…" : "立即备份到磁盘"}
+                    </button>
+                    <span className="settings-hint">
+                      上次备份：{settings.lastBackupAt ? formatDateTime(settings.lastBackupAt) : "尚未备份"}
+                    </span>
+                  </div>
+                </div>
+              </section>
+              <section className="settings-section">
+                <h3>备份历史</h3>
+                {backups.length === 0 ? (
+                  <p className="settings-hint">还没有磁盘备份。点击「立即备份到磁盘」创建第一份。</p>
+                ) : (
+                  <ul className="backup-list">
+                    {backups.map((entry) => (
+                      <li key={entry.id} className={`backup-row status-${entry.status}`}>
+                        <ShieldCheck size={16} className="backup-row-icon" />
+                        <div className="backup-row-main">
+                          <span className="backup-row-title">
+                            {backupKindLabel(entry.kind)} · {new Date(entry.createdAt).toLocaleString("zh-CN")}
+                            {entry.status !== "valid" ? <em className="backup-status">{entry.status === "missing" ? "文件缺失" : entry.status}</em> : null}
+                          </span>
+                          <span className="backup-row-meta">
+                            {entry.size ? formatFileSize(entry.size) : "—"}
+                            {entry.counts ? ` · ${entry.counts.pages} 页 / ${entry.counts.records} 条记录` : ""}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="button ghost small"
+                          onClick={() => void handleRestoreBackup(entry)}
+                          disabled={busy !== null || !entry.exists}
+                        >
+                          <Clock size={14} /> 恢复
+                        </button>
+                        <button
+                          type="button"
+                          className="button danger-ghost small"
+                          onClick={() => void handleDeleteBackup(entry)}
+                          disabled={busy !== null}
+                        >
+                          <Trash2 size={14} /> 删除
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section className="settings-section">
+                <h3>导出与导入</h3>
                 <div className="data-actions">
                   <button type="button" className="data-action" onClick={() => void exportZip()} disabled={busy !== null}>
                     <Download size={18} />

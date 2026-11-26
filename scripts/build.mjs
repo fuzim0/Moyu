@@ -85,12 +85,12 @@ async function copyStatic() {
   let html = await fs.readFile(path.join(root, "index.html"), "utf8");
   html = html.replace(
     /<script type="module" src="\/src\/main\.tsx"><\/script>/,
-    '<script defer src="./assets/app.js"></script>',
+    '<script type="module" src="./assets/app.js"></script>',
   );
   const csp =
     '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; ' +
     "script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
-    "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'none'>";
+    "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'none'\">";
   html = html.replace("<head>", "<head>\n    " + csp);
   await fs.writeFile(path.join(distDir, "index.html"), html, "utf8");
 

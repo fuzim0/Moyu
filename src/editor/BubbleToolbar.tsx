@@ -1,17 +1,21 @@
 import type { Editor } from "@tiptap/core";
 import {
   Bold,
+  Check,
+  ChevronRight,
   Code,
   Highlighter,
   Italic,
   Link2,
+  Redo2,
   RemoveFormatting,
   Strikethrough,
   Underline as UnderlineIcon,
+  Undo2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PagePicker } from "../components/PagePicker";
+import { applyBlockType, currentBlockLabel, currentBlockType, BLOCK_DEFINITIONS } from "./blockTypes";
 
 interface BubbleToolbarProps {
   editor: Editor;
@@ -63,7 +67,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -73,16 +77,21 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
         setPosition((current) => (current.visible ? { ...current, visible: false } : current));
         setLinkOpen(false);
         setPaletteOpen(false);
+        setTypeMenuOpen(false);
         return;
       }
       try {
         const start = editor.view.coordsAtPos(selection.from);
         const end = editor.view.coordsAtPos(selection.to);
-        const left = Math.max(160, Math.min(window.innerWidth - 160, (start.left + end.right) / 2));
-        const above = Math.min(start.top, end.top) - 10;
-        const below = above < 54;
-        const top = below ? Math.max(start.bottom, end.bottom) + 10 : above;
-        setPosition({ visible: true, left, top, below });
+        const editorRect = editor.view.dom.getBoundingClientRect();
+        const rawLeft = (start.left + end.right) / 2;
+        const minLeft = Math.max(120, editorRect.left + 124);
+        const maxLeft = Math.min(window.innerWidth - 120, editorRect.right - 124);
+        const left = maxLeft > minLeft ? Math.max(minLeft, Math.min(maxLeft, rawLeft)) : (minLeft + maxLeft) / 2;
+        const above = Math.min(start.top, end.top) - 12;
+        const below = above < 270;
+        const top = below ? Math.max(start.bottom, end.bottom) + 12 : above;
+        setPosition({ visible: true, left, top: Math.max(12, top), below });
       } catch {
         setPosition((current) => ({ ...current, visible: false }));
       }
@@ -104,7 +113,6 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
     };
   }, [editor]);
 
-  // Refresh active states after every transaction.
   const [, setTick] = useState(0);
   useEffect(() => {
     const bump = () => setTick((value) => value + 1);
@@ -118,14 +126,24 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
     if (!position.visible) {
       setLinkOpen(false);
       setPaletteOpen(false);
+      setTypeMenuOpen(false);
     }
   }, [position.visible]);
+
+  const block = currentBlockLabel(editor);
+  const blockId = currentBlockType(editor);
+  const menuSide = position.left + 120 + 316 < window.innerWidth ? "right" : "left";
+  const menuAbove = position.top + 440 > window.innerHeight;
+  const menuStyle = menuAbove
+    ? { bottom: -5, top: "auto" as const, maxHeight: Math.max(180, position.top - 18) }
+    : { top: -5, maxHeight: Math.max(180, window.innerHeight - position.top - 18) };
 
   const openLinkEditor = () => {
     const href = String(editor.getAttributes("link").href ?? "");
     setLinkValue(href);
     setLinkOpen((value) => !value);
     setPaletteOpen(false);
+    setTypeMenuOpen(false);
   };
 
   const applyLink = () => {
@@ -135,37 +153,49 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
       setLinkOpen(false);
       return;
     }
-    const href = /^(https?:|mailto:|moyu:|#|\/)/i.test(raw) ? raw : `https://${raw}`;
+    const href = /^(https?:|mailto:|moyu:|#|\/)/i.test(raw) ? raw : "https://" + raw;
     editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
     setLinkOpen(false);
   };
 
-  if (!position.visible) {
-    return pickerOpen ? (
-      <PagePicker
-        open={pickerOpen}
-        title="链接到页面"
-        onSelect={(page) => {
-          setPickerOpen(false);
-          if (!page) return;
-          editor
-            .chain()
-            .focus()
-            .extendMarkRange("link")
-            .setLink({ href: `moyu://page/${page.id}` })
-            .run();
-        }}
-        onClose={() => setPickerOpen(false)}
-      />
-    ) : null;
-  }
+  const grouped = useMemo(() => {
+    const groups = new Map<string, typeof BLOCK_DEFINITIONS>();
+    for (const definition of BLOCK_DEFINITIONS) {
+      const list = groups.get(definition.group) ?? [];
+      list.push(definition);
+      groups.set(definition.group, list);
+    }
+    return [...groups.entries()];
+  }, []);
+
+  if (!position.visible) return null;
 
   return createPortal(
     <div
-      className={`bubble-toolbar${position.below ? " below" : ""}`}
+      className={`bubble-toolbar bubble-toolbar-vertical${position.below ? " below" : ""}`}
       style={{ left: position.left, top: position.top }}
       ref={barRef}
+      data-testid="bubble-toolbar"
     >
+      <button
+        type="button"
+        className="bubble-block-trigger"
+        title="转换正文块类型"
+        aria-expanded={typeMenuOpen}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          setTypeMenuOpen((value) => !value);
+          setPaletteOpen(false);
+          setLinkOpen(false);
+        }}
+      >
+        <span className="bubble-block-icon">{block.id === "paragraph" ? <span className="bubble-block-t">T</span> : block.icon}</span>
+        <span className="bubble-block-label">{block.label}</span>
+        <ChevronRight size={14} className="bubble-block-arrow" />
+      </button>
+
+      <div className="bubble-separator" />
+
       <div className="bubble-row">
         <ToolButton title="加粗 (Ctrl+B)" active={editor.isActive("bold")} onRun={() => editor.chain().focus().toggleBold().run()}>
           <Bold size={16} />
@@ -179,37 +209,42 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
         <ToolButton title="删除线" active={editor.isActive("strike")} onRun={() => editor.chain().focus().toggleStrike().run()}>
           <Strikethrough size={16} />
         </ToolButton>
-        <ToolButton title="行内代码" active={editor.isActive("code")} onRun={() => editor.chain().focus().toggleCode().run()}>
-          <Code size={16} />
-        </ToolButton>
-        <span className="bubble-divider" />
         <ToolButton
           title="高亮"
           active={editor.isActive("highlight")}
           onRun={() => {
             setPaletteOpen((value) => !value);
             setLinkOpen(false);
+            setTypeMenuOpen(false);
           }}
         >
           <Highlighter size={16} />
         </ToolButton>
-        <ToolButton title="链接" active={editor.isActive("link")} onRun={openLinkEditor}>
+      </div>
+
+      <div className="bubble-row">
+        <ToolButton title="行内代码" active={editor.isActive("code")} onRun={() => editor.chain().focus().toggleCode().run()}>
+          <Code size={16} />
+        </ToolButton>
+        <ToolButton title="普通链接" active={editor.isActive("link")} onRun={openLinkEditor}>
           <Link2 size={16} />
         </ToolButton>
-        <ToolButton
-          title="链接到页面"
-          onRun={() => {
-            setPickerOpen(true);
-            setLinkOpen(false);
-          }}
-        >
-          <span className="bubble-text">页</span>
-        </ToolButton>
-        <span className="bubble-divider" />
         <ToolButton title="清除格式" onRun={() => editor.chain().focus().unsetAllMarks().run()}>
           <RemoveFormatting size={16} />
         </ToolButton>
       </div>
+
+      <div className="bubble-separator" />
+
+      <div className="bubble-row">
+        <ToolButton title="撤销 (Ctrl+Z)" onRun={() => editor.chain().focus().undo().run()}>
+          <Undo2 size={16} />
+        </ToolButton>
+        <ToolButton title="重做 (Ctrl+Shift+Z)" onRun={() => editor.chain().focus().redo().run()}>
+          <Redo2 size={16} />
+        </ToolButton>
+      </div>
+
       {paletteOpen ? (
         <div className="bubble-popover highlight-palette">
           <span className="palette-label">高亮颜色</span>
@@ -240,6 +275,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
           </button>
         </div>
       ) : null}
+
       {linkOpen ? (
         <div className="bubble-popover link-editor">
           <input
@@ -273,21 +309,40 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps) {
           ) : null}
         </div>
       ) : null}
-      <PagePicker
-        open={pickerOpen}
-        title="链接到页面"
-        onSelect={(page) => {
-          setPickerOpen(false);
-          if (!page) return;
-          editor
-            .chain()
-            .focus()
-            .extendMarkRange("link")
-            .setLink({ href: `moyu://page/${page.id}` })
-            .run();
-        }}
-        onClose={() => setPickerOpen(false)}
-      />
+
+      {typeMenuOpen ? (
+        <div className={`block-type-menu side-${menuSide}`} role="menu" aria-label="正文块类型" style={menuStyle}>
+          {grouped.map(([group, definitions]) => (
+            <div key={group} className="block-type-group">
+              <div className="block-type-group-title">{group}</div>
+              {definitions.map((definition) => {
+                const active = definition.mode === "convert" && definition.id === blockId;
+                return (
+                  <button
+                    key={definition.id}
+                    type="button"
+                    className={`block-type-item${active ? " active" : ""}`}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      applyBlockType(editor, definition.id);
+                      setTypeMenuOpen(false);
+                    }}
+                  >
+                    <span className="block-type-item-icon">{definition.icon}</span>
+                    <span className="block-type-item-text">
+                      <span className="block-type-item-label">{definition.label}</span>
+                      <span className="block-type-item-hint">
+                        {definition.mode === "insert" ? "插入 · " + definition.hint : definition.hint}
+                      </span>
+                    </span>
+                    {active ? <Check size={14} className="block-type-check" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>,
     document.body,
   );
