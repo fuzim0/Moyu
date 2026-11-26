@@ -270,7 +270,7 @@ namespace MoyuDesktop
             try
             {
                 if (mainWindow.WindowState == FormWindowState.Minimized) mainWindow.WindowState = FormWindowState.Normal;
-                if (!mainWindow.Visible) mainWindow.Show();
+                mainWindow.RestoreFromTray();
                 mainWindow.Activate();
                 mainWindow.BringToFront();
                 mainWindow.Focus();

@@ -144,7 +144,7 @@ export interface AppSettings {
   backupIntervalMinutes: number;
   /** Absolute directory for automatic/manual disk backups. Empty means app default. */
   backupDir: string;
-  /** Number of automatic backups to retain. */
+  /** Legacy field kept for settings compatibility; automatic backups are always kept. */
   backupRetention: number;
   /** Last successful automatic backup timestamp. */
   lastBackupAt: number | null;
@@ -175,6 +175,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoBackupEnabled: true,
   backupIntervalMinutes: 30,
   backupDir: "",
-  backupRetention: 10,
+  backupRetention: 0,
   lastBackupAt: null,
 };

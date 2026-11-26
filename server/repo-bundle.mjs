@@ -999,7 +999,7 @@ const DEFAULT_SETTINGS = {
     autoBackupEnabled: true,
     backupIntervalMinutes: 30,
     backupDir: "",
-    backupRetention: 10,
+    backupRetention: 0,
     lastBackupAt: null,
 };
 

@@ -153,7 +153,6 @@ export class BackupManager {
         counts: manifest.counts,
       };
       await this.store.db.backups.add(row);
-      await this._applyRetention(kind);
       if (kind === "auto" || kind === "quit") {
         try {
           const next = await this.saveSettings({ lastBackupAt: Date.now() });
@@ -185,20 +184,6 @@ export class BackupManager {
       throw error;
     } finally {
       try { if (fs.existsSync(snapshot)) fs.unlinkSync(snapshot); } catch { /* ignore */ }
-    }
-  }
-
-  async _applyRetention(kind) {
-    if (kind !== "auto") return;
-    const settings = this.getSettings();
-    const keep = Math.max(1, Math.min(100, Number(settings.backupRetention) || 10));
-    const rows = (await this.store.db.backups.toArray())
-      .filter((row) => row.kind === "auto")
-      .sort((a, b) => b.createdAt - a.createdAt);
-    for (const row of rows.slice(keep)) {
-      try { if (row.path && fs.existsSync(row.path)) fs.unlinkSync(row.path); } catch { /* ignore */ }
-      try { if (row.path && fs.existsSync(row.path + ".sha256")) fs.unlinkSync(row.path + ".sha256"); } catch { /* ignore */ }
-      try { await this.store.db.backups.delete(row.id); } catch { /* ignore */ }
     }
   }
 
@@ -311,6 +296,7 @@ export class BackupManager {
     const delay = Math.max(3000, Math.min(2147483647, due - Date.now()));
     this.timer = setTimeout(async () => {
       try {
+        if (due - Date.now() > 2000) return;
         await this.serialize(() => this.create("auto"));
       } catch (error) {
         this.log("automatic backup failed", error);

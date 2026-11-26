@@ -69,7 +69,6 @@ export function SettingsDialog() {
   const [backupRoot, setBackupRoot] = useState("");
   const [backupDirDraft, setBackupDirDraft] = useState(settings.backupDir || "");
   const [backupIntervalDraft, setBackupIntervalDraft] = useState(String(settings.backupIntervalMinutes));
-  const [backupRetentionDraft, setBackupRetentionDraft] = useState(String(settings.backupRetention));
   const [busy, setBusy] = useState<string | null>(null);
   const [dataDir, setDataDir] = useState("");
   const [clearOpen, setClearOpen] = useState(false);
@@ -106,7 +105,6 @@ export function SettingsDialog() {
       setWorkspaceName(workspace?.name ?? "");
       setBackupDirDraft(settings.backupDir || "");
       setBackupIntervalDraft(String(settings.backupIntervalMinutes));
-      setBackupRetentionDraft(String(settings.backupRetention));
       void refreshData();
     }
   }, [open, workspace?.name]);
@@ -207,21 +205,14 @@ export function SettingsDialog() {
 
   const commitBackupNumbers = () => {
     const interval = Number(backupIntervalDraft);
-    const retention = Number(backupRetentionDraft);
-    if (!Number.isInteger(interval) || interval < 5 || interval > 10080) {
+    if (!Number.isInteger(interval) || interval < 1 || interval > 99999) {
       setBackupIntervalDraft(String(settings.backupIntervalMinutes));
-      pushToast("warning", "自动备份间隔必须是 5–10080 之间的整数分钟");
-      return;
-    }
-    if (!Number.isInteger(retention) || retention < 1 || retention > 100) {
-      setBackupRetentionDraft(String(settings.backupRetention));
-      pushToast("warning", "自动备份数量必须是 1–100 之间的整数");
+      pushToast("warning", "自动备份间隔必须是 1–99999 之间的整数分钟");
       return;
     }
     setBackupIntervalDraft(String(interval));
-    setBackupRetentionDraft(String(retention));
-    if (interval !== settings.backupIntervalMinutes || retention !== settings.backupRetention) {
-      void updateSettings({ backupIntervalMinutes: interval, backupRetention: retention });
+    if (interval !== settings.backupIntervalMinutes) {
+      void updateSettings({ backupIntervalMinutes: interval });
     }
   };
 
@@ -664,8 +655,8 @@ export function SettingsDialog() {
                       checked={settings.autoBackupEnabled}
                       onChange={(event) => {
                         const enabled = event.target.checked;
-                        if (enabled && !(Number(backupIntervalDraft) >= 5)) setBackupIntervalDraft("30");
-                        void updateSettings({ autoBackupEnabled: enabled, ...(enabled && !(Number(backupIntervalDraft) >= 5) ? { backupIntervalMinutes: 30 } : {}) });
+                        if (enabled && !(Number(backupIntervalDraft) >= 1)) setBackupIntervalDraft("30");
+                        void updateSettings({ autoBackupEnabled: enabled, ...(enabled && !(Number(backupIntervalDraft) >= 1) ? { backupIntervalMinutes: 30 } : {}) });
                       }}
                     />
                   </label>
@@ -676,8 +667,8 @@ export function SettingsDialog() {
                         className="input small"
                         type="number"
                         inputMode="numeric"
-                        min={5}
-                        max={10080}
+                        min={1}
+                        max={99999}
                         step={1}
                         value={backupIntervalDraft}
                         disabled={!settings.autoBackupEnabled}
@@ -687,27 +678,10 @@ export function SettingsDialog() {
                           if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
                         }}
                       />
-                      <small className="settings-hint">可填写 5–10080 的整数分钟。</small>
-                    </label>
-                    <label className="backup-config-item">
-                      <span>保存自动备份数量</span>
-                      <input
-                        className="input small"
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={100}
-                        step={1}
-                        value={backupRetentionDraft}
-                        onChange={(event) => setBackupRetentionDraft(event.target.value)}
-                        onBlur={commitBackupNumbers}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
-                        }}
-                      />
-                      <small className="settings-hint">仅保留最近生成的指定数量的自动备份。当新备份超过此数量时，会自动删除最早的自动备份。</small>
+                      <small className="settings-hint">可填写 1–99999 的整数分钟；间隔越长，占用空间越少。</small>
                     </label>
                   </div>
+                  <p className="settings-hint backup-retain-all">自动备份会全部保留，不会自动删除旧备份；如需清理，请在备份文件夹中手动处理。</p>
                   <div className="backup-actions">
                     <button type="button" className="button small" onClick={() => void handleBackupNow()} disabled={busy !== null}>
                       <Save size={14} /> {busy === "backup" ? "正在备份…" : "立即备份到磁盘"}

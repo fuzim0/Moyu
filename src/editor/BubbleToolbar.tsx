@@ -1,4 +1,4 @@
-import type { Editor } from "@tiptap/core";
+﻿import type { Editor } from "@tiptap/core";
 import {
   Bold,
   Check,
@@ -46,7 +46,8 @@ const TEXT_COLORS = [
   { label: "灰色", color: "var(--muted)" },
 ];
 
-const TOOLBAR_HALF = 160;
+const TOOLBAR_HALF = 148;
+const TOOLBAR_HEIGHT_ESTIMATE = 124;
 
 function ToolButton({
   title,

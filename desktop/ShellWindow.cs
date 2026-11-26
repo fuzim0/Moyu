@@ -20,7 +20,9 @@ namespace MoyuDesktop
         private Rectangle dragStartBounds;
         private Point dragStartPoint;
         private Timer dragTimer;
-        private Timer nativeDragTimer;
+        private NotifyIcon trayIcon;
+        private bool exitRequested;
+        private bool trayHintShown;
 
         public ShellWindow(DesktopApp app)
         {
@@ -49,22 +51,11 @@ namespace MoyuDesktop
             TableLayoutPanel layout = new TableLayoutPanel();
             layout.Dock = DockStyle.Fill;
             layout.ColumnCount = 1;
-            layout.RowCount = 2;
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14f));
+            layout.RowCount = 1;
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            Panel dragBar = new Panel();
-            dragBar.Dock = DockStyle.Fill;
-            dragBar.BackColor = Color.FromArgb(245, 243, 238);
-            dragBar.Cursor = Cursors.SizeAll;
-            dragBar.MouseDown += delegate(object sender, MouseEventArgs args)
-            {
-                if (args.Button != MouseButtons.Left) return;
-                StartNativeDrag();
-            };
-            dragBar.DoubleClick += delegate { ToggleMaximize(); };
-            layout.Controls.Add(dragBar, 0, 0);
-            layout.Controls.Add(webView, 0, 1);
+            layout.Controls.Add(webView, 0, 0);
             Controls.Add(layout);
+            CreateTrayIcon();
             KeyPreview = true;
             KeyDown += delegate(object sender, KeyEventArgs args)
             {
@@ -87,7 +78,15 @@ namespace MoyuDesktop
                 stateTimer.Stop();
                 SaveWindowState();
             };
-            Resize += delegate { ScheduleWindowStateSave(); };
+            Resize += delegate
+            {
+                if (WindowState == FormWindowState.Minimized)
+                {
+                    BeginInvoke(new Action(HideToTray));
+                    return;
+                }
+                ScheduleWindowStateSave();
+            };
             Move += delegate { ScheduleWindowStateSave(); };
             Shown += delegate
             {
@@ -114,7 +113,26 @@ namespace MoyuDesktop
                 }
                 SaveWindowState();
             };
-            FormClosing += delegate { SaveWindowState(); };
+            FormClosing += delegate(object sender, FormClosingEventArgs e)
+            {
+                SaveWindowState();
+                if (!exitRequested
+                    && e.CloseReason != CloseReason.ApplicationExitCall
+                    && e.CloseReason != CloseReason.WindowsShutDown
+                    && e.CloseReason != CloseReason.TaskManagerClosing)
+                {
+                    e.Cancel = true;
+                    HideToTray();
+                }
+                else
+                {
+                    exitRequested = true;
+                }
+            };
+            FormClosed += delegate
+            {
+                if (trayIcon != null) { trayIcon.Visible = false; trayIcon.Dispose(); trayIcon = null; }
+            };
             Load += async delegate(object sender, EventArgs e)
             {
                 await InitializeWebView();
@@ -161,7 +179,7 @@ namespace MoyuDesktop
             file.DropDownItems.Add(new ToolStripSeparator());
             file.DropDownItems.Add(Item("打开数据文件夹", Keys.None, delegate { App.OpenDataFolder(); }));
             file.DropDownItems.Add(new ToolStripSeparator());
-            file.DropDownItems.Add(Item("退出", Keys.None, delegate { Close(); }));
+            file.DropDownItems.Add(Item("退出", Keys.None, delegate { App.BeginQuit(); }));
 
             ToolStripMenuItem edit = new ToolStripMenuItem("编辑(&E)");
             edit.DropDownItems.Add(Item("撤销", Keys.Control | Keys.Z, delegate { SendCommand("undo"); }));
@@ -234,6 +252,62 @@ namespace MoyuDesktop
             webView.ZoomFactor = next;
         }
 
+        private void CreateTrayIcon()
+        {
+            try
+            {
+                trayIcon = new NotifyIcon();
+                try { trayIcon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { trayIcon.Icon = SystemIcons.Application; }
+                trayIcon.Text = "墨屿";
+                trayIcon.Visible = true;
+                ContextMenuStrip trayMenu = new ContextMenuStrip();
+                trayMenu.Items.Add("打开墨屿", null, delegate { RestoreFromTray(); });
+                trayMenu.Items.Add(new ToolStripSeparator());
+                trayMenu.Items.Add("退出墨屿", null, delegate { ExitFromTray(); });
+                trayIcon.ContextMenuStrip = trayMenu;
+                trayIcon.DoubleClick += delegate { RestoreFromTray(); };
+            }
+            catch (Exception ex) { App.Log("tray init failed: " + ex.Message); }
+        }
+
+        private void HideToTray()
+        {
+            try
+            {
+                ShowInTaskbar = false;
+                Hide();
+                if (!trayHintShown && trayIcon != null)
+                {
+                    trayHintShown = true;
+                    trayIcon.BalloonTipTitle = "墨屿仍在运行";
+                    trayIcon.BalloonTipText = "已最小化到系统托盘；右键托盘图标可退出墨屿。";
+                    trayIcon.ShowBalloonTip(2600);
+                }
+            }
+            catch (Exception ex) { App.Log("hide to tray failed: " + ex.Message); }
+        }
+
+        public void RestoreFromTray()
+        {
+            try
+            {
+                ShowInTaskbar = true;
+                Show();
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Activate();
+                BringToFront();
+                Focus();
+            }
+            catch (Exception ex) { App.Log("restore from tray failed: " + ex.Message); }
+        }
+
+        private void ExitFromTray()
+        {
+            exitRequested = true;
+            if (trayIcon != null) { trayIcon.Visible = false; }
+            App.BeginQuit();
+        }
+
         public void ShowAppMenu(int x, int y)
         {
             try
@@ -242,35 +316,6 @@ namespace MoyuDesktop
                 menu.Show(point);
             }
             catch (Exception ex) { App.Log("show app menu failed: " + ex.Message); }
-        }
-
-        private void StartNativeDrag()
-        {
-            if (WindowState == FormWindowState.Maximized) return;
-            dragStartBounds = Bounds;
-            dragStartPoint = Cursor.Position;
-            if (nativeDragTimer == null)
-            {
-                nativeDragTimer = new Timer();
-                nativeDragTimer.Interval = 16;
-                nativeDragTimer.Tick += delegate
-                {
-                    try
-                    {
-                        if ((Control.MouseButtons & MouseButtons.Left) == MouseButtons.None)
-                        {
-                            nativeDragTimer.Stop();
-                            return;
-                        }
-                        Point cursor = Cursor.Position;
-                        Location = new Point(
-                            dragStartBounds.Left + cursor.X - dragStartPoint.X,
-                            dragStartBounds.Top + cursor.Y - dragStartPoint.Y);
-                    }
-                    catch { nativeDragTimer.Stop(); }
-                };
-            }
-            nativeDragTimer.Start();
         }
 
         public void BeginWindowDrag(int x, int y)
@@ -282,11 +327,11 @@ namespace MoyuDesktop
                 return;
             }
             dragStartBounds = Bounds;
-            dragStartPoint = new Point(x, y);
+            dragStartPoint = Cursor.Position;
             if (dragTimer == null)
             {
                 dragTimer = new Timer();
-                dragTimer.Interval = 16;
+                dragTimer.Interval = 15;
                 dragTimer.Tick += delegate
                 {
                     try
@@ -296,8 +341,10 @@ namespace MoyuDesktop
                             EndWindowDrag();
                             return;
                         }
-                        // Movement is applied by MoveWindowDrag from pointer deltas.
-                        // This timer only releases the drag if the mouse-up message is lost.
+                        Point cursor = Cursor.Position;
+                        Location = new Point(
+                            dragStartBounds.Left + cursor.X - dragStartPoint.X,
+                            dragStartBounds.Top + cursor.Y - dragStartPoint.Y);
                     }
                     catch { EndWindowDrag(); }
                 };
@@ -307,16 +354,8 @@ namespace MoyuDesktop
 
         public void MoveWindowDrag(int x, int y)
         {
-            if (WindowState != FormWindowState.Normal || dragStartBounds.Width <= 0) return;
-            if (InvokeRequired)
-            {
-                BeginInvoke(new Action<int, int>(MoveWindowDrag), x, y);
-                return;
-            }
-            if (dragStartBounds.Width <= 0) return;
-            int left = dragStartBounds.Left + (x - dragStartPoint.X);
-            int top = dragStartBounds.Top + (y - dragStartPoint.Y);
-            Location = new Point(left, top);
+            // The native timer follows Cursor.Position; JS pointer deltas are not used
+            // so high-DPI scaling cannot displace the window.
         }
 
         public void EndWindowDrag()

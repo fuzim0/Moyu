@@ -1,7 +1,7 @@
 import { Minus, Square, X } from "lucide-react";
 import { useRef } from "react";
 import { PageTabs } from "./PageTabs";
-import { beginWindowDrag, endWindowDrag, isDesktop, moveWindowDrag, showAppMenu, windowClose, windowMinimize, windowToggleMaximize } from "../lib/desktop";
+import { beginWindowDrag, endWindowDrag, isDesktop, showAppMenu, windowClose, windowMinimize, windowToggleMaximize } from "../lib/desktop";
 
 export function AppTitleBar() {
   const menubuttonRef = useRef<HTMLButtonElement>(null);
@@ -19,10 +19,6 @@ export function AppTitleBar() {
         dragging.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);
         void beginWindowDrag(event.screenX, event.screenY);
-      }}
-      onPointerMove={(event) => {
-        if (!dragging.current) return;
-        void moveWindowDrag(event.screenX, event.screenY);
       }}
       onPointerUp={(event) => {
         if (!dragging.current) return;

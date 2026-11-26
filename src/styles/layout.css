@@ -19,8 +19,6 @@
 
 /* Integrated window title bar --------------------------------------------- */
 .app-titlebar {
-  -webkit-app-region: drag;
-  app-region: drag;
   flex: 0 0 40px;
   min-height: 40px;
   display: flex;
@@ -30,13 +28,6 @@
   user-select: none;
   position: relative;
   z-index: 105;
-}
-.app-titlebar button,
-.app-titlebar [role="tab"],
-.app-titlebar input,
-.app-titlebar .page-tab {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
 }
 .app-titlebar .page-tabs {
   flex: 1;
@@ -52,21 +43,21 @@
   height: 28px;
   flex: 0 0 30px;
   align-self: center;
-  margin: 0 2px 0 6px;
-  border: 1px solid transparent;
+  margin: 0 3px 0 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 82%, white);
   border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: var(--font-serif);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 650;
   display: grid;
   place-items: center;
+  box-shadow: 0 1px 2px rgba(25, 55, 45, 0.18);
 }
 .app-menu-mark:hover {
-  background: var(--hover);
-  color: var(--text);
-  border-color: var(--border-subtle);
+  filter: brightness(1.07);
+  border-color: var(--accent);
 }
 .window-controls {
   display: flex;
@@ -795,6 +786,8 @@ body.resizing-sidebar * {
 .page-scroll {
   height: 100%;
   overflow-y: auto;
+  padding-right: clamp(16px, 2.5vw, 40px);
+  box-sizing: border-box;
   overflow-x: hidden;
 }
 .page-header {
@@ -885,14 +878,14 @@ body.resizing-sidebar * {
   width: 100%;
   max-width: calc(var(--content-width) + 96px);
   margin: 0 auto;
-  padding: 30px clamp(24px, 4vw, 48px) 6px;
+  padding: 20px clamp(24px, 4vw, 48px) 0;
   box-sizing: border-box;
 }
 .page-icon-row {
   display: flex;
   align-items: center;
   min-height: 34px;
-  margin-bottom: 5px;
+  margin-bottom: 2px;
 }
 .page-icon-picker {
   position: relative;
@@ -1101,7 +1094,7 @@ body.resizing-sidebar * {
   letter-spacing: -0.022em;
   color: var(--text);
   padding: 0;
-  margin: 0 0 8px;
+  margin: 0;
 }
 .page-title-input:focus,
 .page-title-input:focus-visible {
@@ -1126,23 +1119,11 @@ body.resizing-sidebar * {
 .page-description-input::placeholder {
   color: var(--faint);
 }
-.page-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  align-items: center;
-  font-size: 11px;
-  color: var(--faint);
-  margin-top: 12px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
 .page-body {
   width: 100%;
   max-width: calc(var(--content-width) + 96px);
   margin: 0 auto;
-  padding: 22px clamp(24px, 4vw, 48px) 48px;
+  padding: 10px clamp(24px, 4vw, 48px) 48px;
   box-sizing: border-box;
   animation: content-in 0.18s ease;
 }

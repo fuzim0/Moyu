@@ -963,7 +963,7 @@
 }
 .backup-config-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(180px, 1fr));
+  grid-template-columns: 1fr;
   gap: 10px;
   max-width: 480px;
 }
@@ -973,6 +973,9 @@
   gap: 5px;
   font-size: 11px;
   color: var(--faint);
+}
+.backup-retain-all {
+  margin: 0;
 }
 .backup-actions {
   display: flex;

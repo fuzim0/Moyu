@@ -289,11 +289,6 @@ export function PageHeader({ page, editorRef, onFocusEditor, autoFocusTitle, isA
             if (event.currentTarget.value !== page.title) void patchPage(page.id, { title: event.currentTarget.value });
           }}
         />
-        <div className="page-meta">
-          <span>编辑于 {formatRelative(editedAt)}</span>
-          {descendantIds.length > 0 ? <span>· {descendantIds.length} 个子页面</span> : null}
-          {page.favorite ? <span>· 已收藏</span> : null}
-        </div>
       </div>
 
       <PagePicker

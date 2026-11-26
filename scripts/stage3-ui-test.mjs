@@ -18,6 +18,7 @@ if (await page.locator(".welcome-modal").count()) {
 await page.waitForTimeout(500);
 
 // Navigation vs new tab semantics.
+assert.equal(await page.locator(".page-meta").count(), 0, "page meta row should be removed");
 assert.equal(await page.locator(".page-tab").count(), 1);
 assert.ok((await page.locator(".pages-section").innerText()).includes("我的"), "pages section must be named 我的");
 for (const seed of ["欢迎来到墨屿", "阅读笔记", "小说创作", "任务清单", "灵感收集"]) {
@@ -114,16 +115,15 @@ await page.locator(".settings-tab").filter({ hasText: "数据" }).click();
 await page.waitForTimeout(400);
 assert.equal(await page.getByText("无法读取浏览器存储配额，但数据仍保存在本地。").count(), 0);
 assert.equal(await page.locator(".backup-enable-row").count(), 1);
+assert.equal(await page.getByText("保存自动备份数量").count(), 0);
+assert.ok(await page.getByText(/自动备份会全部保留/).count() === 1);
 const interval = page.locator('.backup-config-item input[type="number"]').first();
-const retention = page.locator('.backup-config-item input[type="number"]').nth(1);
-await interval.fill("45");
+assert.equal(await page.locator('.backup-config-item input[type="number"]').count(), 1);
+await interval.fill("99999");
 await interval.blur();
-await retention.fill("7");
-await retention.blur();
 await page.waitForTimeout(500);
 const saved = await page.evaluate(async () => (await fetch("/api/settings", { headers: { "x-moyu-client": "stage3" } })).json());
-assert.equal(saved.backupIntervalMinutes, 45);
-assert.equal(saved.backupRetention, 7);
+assert.equal(saved.backupIntervalMinutes, 99999);
 assert.ok(await page.getByRole("button", { name: /打开本地应用数据库目录/ }).count() === 1);
 await page.getByRole("button", { name: /清空重置/ }).click();
 await page.waitForTimeout(200);
