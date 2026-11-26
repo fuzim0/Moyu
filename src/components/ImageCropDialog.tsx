@@ -62,6 +62,18 @@ export function ImageCropDialog({ open, file, title = "调整图片", onClose, o
     return { x, y, width, height };
   }, [image, zoom, offset]);
 
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!image || !stage) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+      setZoom((current) => Math.min(4, Math.max(1, current * factor)));
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [image]);
+
   const reset = () => {
     setZoom(1);
     setOffset({ x: 0, y: 0 });
@@ -97,7 +109,7 @@ export function ImageCropDialog({ open, file, title = "调整图片", onClose, o
       open={open}
       onClose={onClose}
       title={title}
-      subtitle="默认完整显示图片；拖动或缩放后再确认。最终保存为 256×256 PNG，不依赖原始文件路径。"
+      subtitle="默认完整显示图片；拖动、用鼠标滚轮或右侧滑杆缩放后确认。最终保存为 256×256 PNG，不依赖原始文件路径。"
       width={620}
       footer={
         <>
@@ -143,7 +155,7 @@ export function ImageCropDialog({ open, file, title = "调整图片", onClose, o
               <span>缩放</span>
               <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
             </label>
-            <p className="logo-hint">拖动图片选择保留区域。默认完整展示，放大后可自行裁剪；保存结果会立即写入本地数据库。</p>
+            <p className="logo-hint">拖动图片选择保留区域；鼠标滚轮或右侧滑杆都可缩放。默认完整展示，放大后可自行裁剪；保存结果写入本地数据库。</p>
           </div>
         </div>
       ) : !error ? (
